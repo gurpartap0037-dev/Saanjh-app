@@ -53,6 +53,12 @@ nav span{cursor:pointer;padding:2px 12px;border-radius:10px;opacity:.55}nav span
 .musiclist{max-height:330px;overflow-y:auto;padding-right:2px}.playbtn{width:36px;height:36px;flex:0 0 36px;display:flex;align-items:center;justify-content:center;border:1px solid #555;border-radius:50%;font-size:13px;background:#1a1a1a}
 .musictitle{flex:1;min-width:0}.musictitle b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.musictitle small{display:block;color:#aaa;font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .msg{max-width:75%;padding:10px 14px;border-radius:18px;margin:6px 14px;background:#262626;width:fit-content}.msg.me{background:#0095f6;margin-left:auto}
+.msg.shared{padding:8px;background:#1c1c1c;border:1px solid #333}.msg.shared.me{background:#1c1c1c}
+.sharecard{width:230px;max-width:68vw;cursor:pointer}.sharecard img,.sharecard video{width:100%;height:230px;object-fit:cover;border-radius:12px;display:block;background:#111}
+.sharecard .scauthor{display:flex;align-items:center;gap:8px;padding:8px 2px 2px}.sharecard .scauthor .avatar{width:28px;height:28px;font-size:13px}
+.sharecard .sccap{padding:2px;font-size:14px;line-height:1.35;overflow-wrap:anywhere}.shareprev{font-size:12.5px;color:#aaa;margin:0 2px 6px}
+.gshare{position:absolute;right:6px;bottom:6px;width:32px;height:32px;border-radius:50%;background:rgba(0,0,0,.62);color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;z-index:2;text-shadow:0 1px 4px #000}
+.shareuser .sendbtn{margin-left:auto;flex:none}
 .spinner{width:42px;height:42px;border:4px solid #333;border-top-color:#f5c542;border-radius:50%;margin:70px auto 14px;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 .loadwrap{text-align:center;color:#aaa;padding:10px}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center}
@@ -338,7 +344,7 @@ async function postView(id){const d=await api('/api/posts/'+id);
    v.play().catch(()=>{v.muted=true;if(btn)btn.textContent='🔇';v.play().catch(()=>{})})}}
  else if(a)a.play().catch(()=>{});
  openComments(id,true)}
-function gridHtml(posts){return `<div class="grid">${posts.map(p=>`<div class="gitem" onclick="go('post',${p.id})">${p.kind==='reel'?`<video src="${p.media}#t=0.1" preload="metadata"${poster(p)} muted playsinline></video><span class="ric">▶</span>`:`<img src="${p.media}">`}</div>`).join('')}</div>`}
+function gridHtml(posts){return `<div class="grid">${posts.map(p=>`<div class="gitem" onclick="go('post',${p.id})">${p.kind==='reel'?`<video src="${p.media}#t=0.1" preload="metadata"${poster(p)} muted playsinline></video><span class="ric">▶</span>`:`<img src="${p.media}">`}<span class="gshare" title="Share karo" onclick="event.stopPropagation();sharePost(${p.id})">✈</span></div>`).join('')}</div>`}
 async function likePost(id,el){if(!me)return auth('login');try{const d=await api(`/api/posts/${id}/like`,{method:'POST'});
  el.textContent=d.post.liked?'❤️':'♡';el.dataset.liked=d.post.liked?1:0;
  const c=document.querySelector(`[data-likecount="${id}"]`);if(c)c.textContent=d.post.likes+' likes';
@@ -347,7 +353,41 @@ async function savePost(id,el){if(!me)return auth('login');try{const d=await api
  el.textContent=d.post.saved?'🔖':'♡';toast(d.post.saved?'Saved 🔖':'Removed')}catch(e){toast(e.message)}}
 async function shareLink(url,title){try{if(navigator.share){await navigator.share({title:title||'Saanjh',url});return}}catch(e){if(e.name==='AbortError')return}
  try{await navigator.clipboard.writeText(url);toast('Link copy ho gaya ✅')}catch{prompt('Link copy karo:',url)}}
-function sharePost(id){shareLink(location.origin+'/#post/'+id,'Saanjh post')}
+let sharePostId=null,shareSeq=0;
+function sharePost(id){if(!me)return shareLink(location.origin+'/#post/'+id,'Saanjh post');
+ sharePostId=id;
+ $('#overlay').innerHTML=`<div class="modal" style="background:rgba(0,0,0,.5);justify-content:flex-end" onclick="if(event.target===this)closeOverlay()"><div class="sheet" style="width:100%"><div class="grab"></div><b>Share karo ✈</b>
+ <input id="shareq" placeholder="🔍 User labho…" oninput="loadShareUsers(this.value)">
+ <div id="shareusers"><div class="loadwrap"><div class="spinner"></div></div></div>
+ <div class="menurow" onclick="copyPostLink(${id})">🔗 Link copy karo</div>
+ <div class="menurow" onclick="closeOverlay();shareLink(location.origin+'/#post/'+${id},'Saanjh post')">📤 Hor app te share karo</div>
+ </div></div>`;
+ loadShareUsers('')}
+async function copyPostLink(id){const url=location.origin+'/#post/'+id;
+ try{await navigator.clipboard.writeText(url);toast('Link copy ho gaya ✅');closeOverlay()}catch{prompt('Link copy karo:',url)}}
+function shareUserRow(u){return `<div class="row shareuser" onclick="sendShare('${u.username}',this)">${avatar(u)}<div class="grow"><b>${esc(u.username)}</b> ${onlineTxt(u)}<br><span class="muted">${esc(u.name||'')}</span></div><button class="primary sendbtn">Bhejo ✈</button></div>`}
+async function loadShareUsers(q){const seq=++shareSeq;const box=$('#shareusers');if(!box)return;
+ try{let users=[];
+  if(q.trim()){users=(await api('/api/explore?q='+encodeURIComponent(q.trim()))).users||[]}
+  else{const [ing,ers]=await Promise.all([api(`/api/users/${me.username}/following`),api(`/api/users/${me.username}/followers`)]);
+   const seen=new Set();users=[...(ing.users||[]),...(ers.users||[])].filter(u=>!seen.has(u.username)&&seen.add(u.username));
+   if(!users.length)users=(await api('/api/explore?q=')).users||[]}
+  users=users.filter(u=>u.username!==me.username);
+  if(seq!==shareSeq||!$('#shareusers'))return;
+  $('#shareusers').innerHTML=users.length?users.map(shareUserRow).join(''):'<p class="muted">Koi user nahi milya</p>'}
+ catch(e){if(seq===shareSeq&&$('#shareusers'))$('#shareusers').innerHTML=`<p class="err">${esc(e.message)}</p>`}}
+async function sendShare(username,row){if(!sharePostId)return;if(row){row.style.opacity=.5;row.style.pointerEvents='none'}
+ try{await api('/api/messages/'+username,{method:'POST',json:{post_id:sharePostId}});
+  closeOverlay();toast('Bhej dita ✅')}
+ catch(e){toast(e.message);if(row){row.style.opacity='';row.style.pointerEvents=''}}}
+function sharedMsgHtml(m){const mine=m.from_id===me.id;
+ if(!m.post_id)return `<div class="msg ${mine?'me':''}">${esc(m.text)}</div>`;
+ const preview=m.preview||'📷 Photo share kiti';
+ if(!m.post)return `<div class="msg shared ${mine?'me':''}"><div class="shareprev">${esc(preview)}</div><div class="sharecard"><div class="sccap muted">🔒 Eh post hun nahi dikh sakdi</div></div></div>`;
+ const p=m.post;
+ const media=p.kind==='reel'?`<video src="${p.media}#t=0.1" preload="metadata"${poster(p)} muted playsinline></video>`:`<img src="${p.media}">`;
+ const extra=m.text&&m.text!==preview?`<div class="sccap">${esc(m.text)}</div>`:'';
+ return `<div class="msg shared ${mine?'me':''}"><div class="shareprev">${esc(preview)}</div><div class="sharecard" onclick="go('post',${p.id})">${media}<div class="scauthor">${avatar(p.user)}<b>${esc(p.user.username)}</b><span class="muted">${p.kind==='reel'?'🎥 Reel':'📷 Photo'}</span></div>${p.caption?`<div class="sccap">${esc(p.caption)}</div>`:''}${extra}</div></div>`}
 function shareProfile(username){shareLink(location.origin+'/#user/'+username,'@'+username+' on Saanjh')}
 let replyTarget={},expandedReplies=new Set();
 function commentAgo(ts){const m=Math.max(1,Math.round((Date.now()-ts)/6e4));
@@ -528,7 +568,7 @@ async function messages(username){if(!me)return auth('login');
   $('#app').innerHTML=backBar('Messages')+(d.conversations.length?d.conversations.map(c=>`<div class="row" onclick="go('messages','${c.username}')">${avatar(c)}<div class="grow"><b>${esc(c.username)}</b> ${onlineTxt(c)}<br><span class="muted">${esc(c.last||'')}</span></div></div>`).join('')
   :'<p class="card muted">No messages yet. Open a profile → Message.</p>');return}
  const d=await api('/api/messages/'+username);
- $('#app').innerHTML=`<div class="backbar"><button class="backbtn" onclick="goBack()">←</button>${avatar(d.user)}<div style="line-height:1.25"><b onclick="go('user','${d.user.username}')" style="cursor:pointer">${esc(d.user.username)}</b><br>${onlineTxt(d.user)}</div></div>`+`<div id="thread" style="padding:8px 0">${d.messages.map(m=>`<div class="msg ${m.from_id===me.id?'me':''}">${esc(m.text)}</div>`).join('')||'<p class="card muted">Message karo 👋</p>'}</div>
+ $('#app').innerHTML=`<div class="backbar"><button class="backbtn" onclick="goBack()">←</button>${avatar(d.user)}<div style="line-height:1.25"><b onclick="go('user','${d.user.username}')" style="cursor:pointer">${esc(d.user.username)}</b><br>${onlineTxt(d.user)}</div></div>`+`<div id="thread" style="padding:8px 0">${d.messages.map(sharedMsgHtml).join('')||'<p class="card muted">Message karo 👋</p>'}</div>
  <div class="card" style="display:flex;gap:8px;position:sticky;bottom:92px;background:#000"><input id="mt" placeholder="Message…" style="margin:0" onkeydown="if(event.key==='Enter')sendMsg('${username}')"><button class="primary" onclick="sendMsg('${username}')">➤</button></div>`;
  window.scrollTo(0,document.body.scrollHeight)}
 async function sendMsg(u){const inp=$('#mt');const text=inp.value.trim();if(!text)return;inp.disabled=true;
