@@ -25,6 +25,8 @@ if (!db.prepare('PRAGMA table_info(posts)').all().some(c => c.name === 'music'))
 if (!db.prepare('PRAGMA table_info(posts)').all().some(c => c.name === 'music_name')) db.exec("ALTER TABLE posts ADD COLUMN music_name TEXT DEFAULT ''");
 if (!db.prepare('PRAGMA table_info(stories)').all().some(c => c.name === 'music')) db.exec("ALTER TABLE stories ADD COLUMN music TEXT DEFAULT ''");
 if (!db.prepare('PRAGMA table_info(stories)').all().some(c => c.name === 'music_name')) db.exec("ALTER TABLE stories ADD COLUMN music_name TEXT DEFAULT ''");
+if (!db.prepare('PRAGMA table_info(posts)').all().some(c => c.name === 'music_credit')) db.exec("ALTER TABLE posts ADD COLUMN music_credit TEXT DEFAULT ''");
+if (!db.prepare('PRAGMA table_info(stories)').all().some(c => c.name === 'music_credit')) db.exec("ALTER TABLE stories ADD COLUMN music_credit TEXT DEFAULT ''");
 const now = () => Date.now();
 const hash = p => { const s = crypto.randomBytes(16).toString('hex'); return s + ':' + crypto.scryptSync(p, s, 64).toString('hex'); };
 const verify = (p, h) => { if (!h) return false; const [s, x] = h.split(':'); return crypto.timingSafeEqual(Buffer.from(x, 'hex'), crypto.scryptSync(p, s, 64)); };
@@ -74,6 +76,64 @@ function checkAudio(file) { const ext = path.extname(file.filename || '').toLowe
   if (file.data.length > 15e6) throw new Error('Song 15MB to vadda hai'); }
 function saveAudio(file) { checkAudio(file); const ext = path.extname(file.filename).toLowerCase();
   const name = 'song-' + crypto.randomBytes(10).toString('hex') + ext; fs.writeFileSync(path.join(UP, name), file.data); return '/uploads/' + name; }
+// --- Online vocal songs (legal, streamed from source, credit shown) ---
+// ccMixter: no key, CC BY tracks only (commercial OK with credit). Jamendo: needs JAMENDO_CLIENT_ID.
+const songCache = new Map();
+async function fetchJson(url, ms = 9000) { const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
+  try { const r = await fetch(url, { signal: c.signal, headers: { 'User-Agent': 'SaanjhApp/1.0' } }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+  finally { clearTimeout(t); } }
+const durSec = s => { const m = String(s || '').match(/^(?:(\d+):)?(\d{1,2})$/); return m ? (+(m[1] || 0)) * 60 + (+m[2]) : 0; };
+async function ccMixterSongs(q) {
+  const params = new URLSearchParams({ f: 'json', limit: '30', sort: 'rank', lic: 'by', tags: 'vocals' });
+  if (q) params.set('search', q);
+  const d = await fetchJson('https://ccmixter.org/api/query?' + params);
+  const out = [];
+  for (const x of Array.isArray(d) ? d : []) {
+    const tags = String(x.upload_tags || '') + ',' + String(x.upload_extra?.usertags || '');
+    if (/instrumental|acappella|acapella|sample|stem/.test(tags) || x.upload_extra?.nsfw) continue;
+    if (!/\/by\//.test(x.license_url || '')) continue; // CC BY only, no NC/ND/SA
+    const f = (x.files || []).find(y => /\.mp3$/i.test(y.download_url || ''));
+    if (!f) continue;
+    const dur = durSec(f.file_format_info?.ps); if (dur && (dur < 25 || dur > 660)) continue;
+    const title = String(x.upload_name || 'Song').replace(/_/g, ' ').slice(0, 80);
+    const artist = String(x.user_real_name || x.user_name || 'ccMixter artist').slice(0, 60);
+    out.push({ id: 'ccmixter-' + x.upload_id, source: 'ccMixter', title, artist, stream: f.download_url,
+      credit: '"' + title + '" by ' + artist + ' — ccMixter (CC BY) ' + (x.file_page_url || ''),
+      license: x.license_name || 'CC BY', page: x.file_page_url || '', duration: dur || null });
+  }
+  return out;
+}
+async function jamendoSongs(q) {
+  const key = process.env.JAMENDO_CLIENT_ID; if (!key) return [];
+  const params = new URLSearchParams({ client_id: key, format: 'json', limit: '25', order: 'popularity_total',
+    search: q || 'punjabi', audioformat: 'mp32', include: 'licenses', groupby: 'artist_id' });
+  const d = await fetchJson('https://api.jamendo.com/v3.0/tracks/?' + params);
+  const out = [];
+  for (const x of d.results || []) {
+    const lic = String(x.license_ccurl || '');
+    if (/by-nc|by-nd/.test(lic) || !x.audio) continue; // keep commercial-safe CC only
+    const title = String(x.name || 'Song').slice(0, 80), artist = String(x.artist_name || 'Jamendo artist').slice(0, 60);
+    out.push({ id: 'jamendo-' + x.id, source: 'Jamendo', title, artist, stream: x.audio,
+      credit: '"' + title + '" by ' + artist + ' — Jamendo ' + (x.shareurl || ''),
+      license: lic || 'CC', page: x.shareurl || '', duration: x.duration || null });
+  }
+  return out;
+}
+async function onlineSongs(q) {
+  const key = q.toLowerCase(); const hit = songCache.get(key);
+  if (hit && Date.now() - hit.at < 10 * 60e3) return hit.songs;
+  const [jam, cc] = await Promise.allSettled([jamendoSongs(q), ccMixterSongs(q)]);
+  const seen = new Set(), songs = [];
+  for (const s of [...(jam.status === 'fulfilled' ? jam.value : []), ...(cc.status === 'fulfilled' ? cc.value : [])])
+    if (!seen.has(s.stream)) { seen.add(s.stream); songs.push(s); }
+  const top = songs.slice(0, 30);
+  if (top.length) songCache.set(key, { at: Date.now(), songs: top });
+  return top;
+}
+const ONLINE_HOSTS = /(^|\.)(ccmixter\.org|jamendo\.com|soundfreely\.com)$/i;
+function validOnlineMusic(u) { try { const x = new URL(String(u || ''));
+  return x.protocol === 'https:' && ONLINE_HOSTS.test(x.hostname) && /\.(mp3|m4a|ogg|wav)(\?|$)/i.test(x.pathname + x.search) && String(u).length < 600 ? x.href : ''; } catch { return ''; } }
+const cleanMusicName = n => String(n || '').replace(/[\u0000-\u001f<>"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 140);
 const MIME = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.png':'image/png', '.jpg':'image/jpeg', '.mp4':'video/mp4', '.webm':'video/webm', '.json':'application/json', '.svg':'image/svg+xml', '.mp3':'audio/mpeg', '.m4a':'audio/mp4', '.ogg':'audio/ogg', '.wav':'audio/wav', '.jpeg':'image/jpeg', '.webp':'image/webp', '.gif':'image/gif', '.mov':'video/quicktime' };
 function serveFile(res, file) { if (!fs.existsSync(file)) { res.writeHead(404); return res.end('not found'); }
   const st = fs.statSync(file); res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Content-Length': st.size, 'Accept-Ranges': 'bytes', 'Cache-Control': path.extname(file)==='.html'?'no-store':'public, max-age=86400' }); fs.createReadStream(file).pipe(res); }
@@ -90,6 +150,17 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(206, { 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1, 'Content-Type': MIME[path.extname(f).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'public, max-age=86400' });
         return fs.createReadStream(f, { start, end }).pipe(res); }
       return serveFile(res, f); }
+    if (p === '/api/song-stream' && req.method === 'GET') { const target = validOnlineMusic(url.searchParams.get('u') || '');
+      if (!target) return send(res, 400, { error: 'song url not allowed' });
+      // ccMixter blocks hotlinking (403 without its own referer); proxy-stream, do not store
+      const upstream = await fetch(target, { headers: { 'User-Agent': 'SaanjhApp/1.0', Referer: 'https://ccmixter.org/', ...(req.headers.range ? { Range: req.headers.range } : {}) } });
+      if (!upstream.ok && upstream.status !== 206) return send(res, 502, { error: 'song stream failed' });
+      const headers = { 'Content-Type': upstream.headers.get('content-type') || 'audio/mpeg', 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=86400' };
+      for (const h of ['content-length', 'content-range']) if (upstream.headers.get(h)) headers[h] = upstream.headers.get(h);
+      res.writeHead(upstream.status, headers);
+      const reader = upstream.body.getReader();
+      while (true) { const { done, value } = await reader.read(); if (done) break; res.write(Buffer.from(value)); }
+      return res.end(); }
     if (p === '/api/health') return send(res, 200, { ok: true, app: 'Saanjh', users: db.prepare('SELECT COUNT(*) c FROM users').get().c, posts: db.prepare('SELECT COUNT(*) c FROM posts').get().c });
     if (p === '/api/signup' && req.method === 'POST') { const { username, name, password, country, lang } = await json(req);
       if (!/^[a-z0-9._]{3,30}$/i.test(username || '') || !password || password.length < 6) return send(res, 400, { error: 'Username 3+ letters, password 6+ characters' });
@@ -146,6 +217,10 @@ const server = http.createServer(async (req, res) => {
         totalPosts: db.prepare('SELECT COUNT(*) c FROM posts').get().c,
         totalReels: db.prepare("SELECT COUNT(*) c FROM posts WHERE kind='reel'").get().c,
         users }); }
+    if (p === '/api/songs' && req.method === 'GET') { const q = (url.searchParams.get('q') || '').trim().slice(0, 60);
+      const songs = await onlineSongs(q);
+      return send(res, 200, { songs, jamendo: !!process.env.JAMENDO_CLIENT_ID,
+        note: songs.length ? '' : 'Online song nahi milya, hor naam try karo' }); }
     if (p === '/api/profile' && req.method === 'PUT') { const { name, bio, country, lang, privacy } = await json(req);
       db.prepare('UPDATE users SET name=?,bio=?,country=?,lang=?,privacy=? WHERE id=?').run(name ?? me.name, bio ?? me.bio, country ?? me.country, lang ?? me.lang, privacy === 'private' ? 'private' : 'public', me.id);
       return send(res, 200, { user: pub(db.prepare('SELECT * FROM users WHERE id=?').get(me.id)) }); }
@@ -158,13 +233,15 @@ const server = http.createServer(async (req, res) => {
       db.prepare('UPDATE users SET pass=? WHERE id=?').run(hash(newPassword), me.id); return send(res, 200, { ok: true }); }
     if (p === '/api/posts' && req.method === 'POST') { const { fields, file, files } = await multipart(req); if (!file) return send(res, 400, { error: 'photo/video needed' });
       const audio = files.audio || null;
-      let media, music = MUSIC.includes(fields.music) ? fields.music : '', musicName = '';
+      let media, music = MUSIC.includes(fields.music) ? fields.music : '', musicName = '', musicCredit = '';
+      const online = validOnlineMusic(fields.music_url);
       try { if (audio) checkAudio(audio); media = saveFile(file);
-        if (audio) { music = saveAudio(audio); musicName = cleanSongName(fields.music_name || audio.filename); } }
+        if (audio) { music = saveAudio(audio); musicName = cleanSongName(fields.music_name || audio.filename); }
+        else if (online) { music = online; musicName = cleanMusicName(fields.music_name) || 'Online song'; musicCredit = cleanMusicName(fields.music_credit).slice(0, 300); } }
       catch (e) { return send(res, 400, { error: e.message }); }
       const kind = fields.kind === 'story' ? 'story' : (file.mime.includes('video') || /\.(mp4|mov|webm)$/i.test(media) ? 'reel' : 'photo');
-      if (kind === 'story') { const r = db.prepare('INSERT INTO stories(user_id,media,music,music_name,created) VALUES(?,?,?,?,?)').run(me.id, media, music, musicName, now()); return send(res, 200, { id: r.lastInsertRowid, kind, music, music_name: musicName }); }
-      const r = db.prepare('INSERT INTO posts(user_id,kind,media,caption,music,music_name,created) VALUES(?,?,?,?,?,?,?)').run(me.id, kind, media, fields.caption || '', music, musicName, now());
+      if (kind === 'story') { const r = db.prepare('INSERT INTO stories(user_id,media,music,music_name,music_credit,created) VALUES(?,?,?,?,?,?)').run(me.id, media, music, musicName, musicCredit, now()); return send(res, 200, { id: r.lastInsertRowid, kind, music, music_name: musicName, music_credit: musicCredit }); }
+      const r = db.prepare('INSERT INTO posts(user_id,kind,media,caption,music,music_name,music_credit,created) VALUES(?,?,?,?,?,?,?,?)').run(me.id, kind, media, fields.caption || '', music, musicName, musicCredit, now());
       return send(res, 200, { post: postRow(db.prepare('SELECT * FROM posts WHERE id=?').get(r.lastInsertRowid), me) }); }
     if (m = p.match(/^\/api\/posts\/(\d+)\/(like|save)$/)) { const post = db.prepare('SELECT * FROM posts WHERE id=?').get(+m[1]); if (!post) return send(res, 404, { error: 'post not found' });
       const table = m[2] === 'like' ? 'likes' : 'saves';
