@@ -157,7 +157,7 @@ nav span{cursor:pointer;padding:2px 12px;border-radius:10px;opacity:.55}nav span
 .installbar img{width:42px;height:42px;border-radius:10px}.installbar .it{flex:1;font-size:14px;line-height:1.35}.installbar .it b{color:#f5c542}
 </style></head><body>
 <header id="topbar"><img src="/logo.png" onclick="go('feed')"><b onclick="go('feed')">Saanjh</b><div class="sp"></div><span class="hicon" id="notifHeart" onclick="go('notifications')" title="Notifications">♡<span class="notifbadge" id="notifBadge" style="display:none"></span></span><span class="hicon" onclick="go('messages')">✈</span></header>
-<div class="installbar" id="installBar"><img src="/icon-192.png" alt="Saanjh"><div class="it"><b>Saanjh app install karo</b><br><span id="installHint">Phone di home screen te app aa jayegi</span></div><button class="gold" id="installBtn" onclick="installApp()">Install</button><button onclick="dismissInstall()" aria-label="Band karo">✕</button></div>
+<div class="installbar" id="installBar"><img src="/icon-192.png" alt="Saanjh"><div class="it"><b>Install Saanjh app</b><br><span id="installHint">Get it on your home screen</span></div><button class="gold" id="installBtn" onclick="installApp()">Install</button><button onclick="dismissInstall()" aria-label="Close">✕</button></div>
 <main id="app"><div class="loadwrap"><div class="spinner"></div>Loading…</div></main>
 <nav id="nav" style="display:none"><span data-v="feed" onclick="go('feed')" title="Home">⌂</span><span data-v="reels" onclick="go('reels')" title="Reels">🎬</span><span data-v="create" onclick="go('create')" title="Create">⊞</span><span data-v="explore" onclick="go('explore')" title="Search">⌕</span><span data-v="profile" id="navProfile" onclick="go('profile')" title="Profile">◉</span></nav>
 <div id="overlay"></div>
@@ -684,7 +684,7 @@ function showInstall(hint){if(isStandalone()||localStorage.saanjhInstallDismisse
 function dismissInstall(){localStorage.saanjhInstallDismissed='1';const b=document.querySelector('#installBar');if(b)b.style.display='none'}
 async function installApp(){if(deferredInstall){deferredInstall.prompt();const r=await deferredInstall.userChoice.catch(()=>null);deferredInstall=null;if(r&&r.outcome==='accepted')dismissInstall();return}
  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
- showInstall(ios?'Safari vich Share ⬆ dabao, fer Add to Home Screen':'Browser de ⋮ menu cho Install app / Add to Home screen dabao');
+ showInstall(ios?'Tap Share ⬆ in Safari, then Add to Home Screen':'Tap ⋮ menu, then Install app / Add to Home screen');
  toast(ios?'Share ⬆ → Add to Home Screen':'⋮ menu → Install app')}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;showInstall()});
 window.addEventListener('appinstalled',()=>{deferredInstall=null;localStorage.saanjhInstallDismissed='1';const b=document.querySelector('#installBar');if(b)b.style.display='none';toast('Saanjh install ho gaya ✅')});
