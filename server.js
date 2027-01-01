@@ -40,9 +40,10 @@ function postRow(p, viewer) { const u = db.prepare('SELECT * FROM users WHERE id
 if (!db.prepare("SELECT id FROM users WHERE username='gurpartapsinghhk'").get())
   db.prepare("INSERT INTO users(username,name,bio,country,lang,is_owner,created) VALUES('gurpartapsinghhk','Gurpartap Singh HK','Hong Kong 🇭🇰 | Punjab ❤️ Reels • Food • Daily Life','Hong Kong','pa',1,?)").run(now());
 const owner = db.prepare("SELECT * FROM users WHERE username='gurpartapsinghhk'").get();
-const seeds = [['seed-gurdwara.mp4','香港錫克廟 🙏 Hong Kong vich Gurdwara Waheguru ji #HongKong #香港'],['seed-tokwawan.mp4','土瓜灣夜晚 🇭🇰 To Kwa Wan night #香港 #HongKong'],['seed-dog1.mp4','Eh dog ta hero ban gaya 😂 Tuhanu kive lagga? #Comedy'],['seed-dog2.mp4','Badmash dog Part 2 😂 Follow for Part 3 🙏 #Comedy'],['seed-monkey.mp4','Baby monkey stole the banana 😂 Follow for more 🙏 #Comedy']];
-for (const [f, cap] of seeds) if (fs.existsSync(path.join(UP, f)) && !db.prepare('SELECT id FROM posts WHERE media=?').get('/uploads/' + f))
-  db.prepare("INSERT INTO posts(user_id,kind,media,caption,created) VALUES(?,'reel',?,?,?)").run(owner.id, '/uploads/' + f, cap, now());
+const seeds = [['seed-gurdwara-s.mp4','香港錫克廟 🙏 Hong Kong vich Gurdwara Waheguru ji #HongKong #香港'],['seed-tokwawan-s.mp4','土瓜灣夜晚 🇭🇰 To Kwa Wan night #香港 #HongKong'],['seed-dog1-s.mp4','Eh dog ta hero ban gaya 😂 Tuhanu kive lagga? #Comedy'],['seed-dog2-s.mp4','Badmash dog Part 2 😂 Follow for Part 3 🙏 #Comedy'],['seed-monkey-s.mp4','Baby monkey stole the banana 😂 Follow for more 🙏 #Comedy']];
+for (const [f, cap] of seeds) { const old = '/uploads/' + f.replace('-s.mp4', '.mp4'); if (db.prepare('SELECT id FROM posts WHERE media=?').get(old)) db.prepare('UPDATE posts SET media=? WHERE media=?').run('/uploads/' + f, old);
+  else if (fs.existsSync(path.join(UP, f)) && !db.prepare('SELECT id FROM posts WHERE media=?').get('/uploads/' + f))
+  db.prepare("INSERT INTO posts(user_id,kind,media,caption,created) VALUES(?,'reel',?,?,?)").run(owner.id, '/uploads/' + f, cap, now()); }
 
 function send(res, code, obj) { const b = JSON.stringify(obj); res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type,Authorization', 'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS' }); res.end(b); }
 function body(req) { return new Promise((ok, no) => { let d = []; let n = 0; req.on('data', c => { n += c.length; if (n > 60e6) { no(new Error('too large')); req.destroy(); } d.push(c); }); req.on('end', () => ok(Buffer.concat(d))); req.on('error', no); }); }
@@ -61,7 +62,7 @@ function saveFile(file) { const ext = (path.extname(file.filename || '') || (fil
   const name = crypto.randomBytes(10).toString('hex') + ext; fs.writeFileSync(path.join(UP, name), file.data); return '/uploads/' + name; }
 const MIME = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.png':'image/png', '.jpg':'image/jpeg', '.mp4':'video/mp4', '.webm':'video/webm', '.json':'application/json', '.svg':'image/svg+xml' };
 function serveFile(res, file) { if (!fs.existsSync(file)) { res.writeHead(404); return res.end('not found'); }
-  const st = fs.statSync(file); res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Content-Length': st.size, 'Accept-Ranges': 'bytes' }); fs.createReadStream(file).pipe(res); }
+  const st = fs.statSync(file); res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Content-Length': st.size, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=86400' }); fs.createReadStream(file).pipe(res); }
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x'); const p = url.pathname; const me = authUser(req);
@@ -71,7 +72,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/logo.png') return serveFile(res, path.join(PUB, 'logo.png'));
     if (p.startsWith('/uploads/')) { const f = path.join(UP, path.basename(p)); // range support for video
       if (req.headers.range && fs.existsSync(f)) { const st = fs.statSync(f); const [a, b] = req.headers.range.replace('bytes=', '').split('-'); const start = +a || 0, end = b ? +b : st.size - 1;
-        res.writeHead(206, { 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1, 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' });
+        res.writeHead(206, { 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1, 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'public, max-age=86400' });
         return fs.createReadStream(f, { start, end }).pipe(res); }
       return serveFile(res, f); }
     if (p === '/api/health') return send(res, 200, { ok: true, app: 'Saanjh', users: db.prepare('SELECT COUNT(*) c FROM users').get().c, posts: db.prepare('SELECT COUNT(*) c FROM posts').get().c });
