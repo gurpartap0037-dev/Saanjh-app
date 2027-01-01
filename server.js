@@ -21,7 +21,9 @@ CREATE TABLE IF NOT EXISTS follow_requests(follower INTEGER, following INTEGER, 
 CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, from_id INTEGER, to_id INTEGER, text TEXT, created INTEGER);
 CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY, user_id INTEGER, actor_id INTEGER, type TEXT, ref_id INTEGER, text TEXT, seen INTEGER DEFAULT 0, created INTEGER);
 CREATE TABLE IF NOT EXISTS story_views(story_id INTEGER, user_id INTEGER, created INTEGER, PRIMARY KEY(story_id,user_id));
-CREATE TABLE IF NOT EXISTS post_views(post_id INTEGER, viewer_key TEXT, created INTEGER, PRIMARY KEY(post_id,viewer_key));`);
+CREATE TABLE IF NOT EXISTS post_views(post_id INTEGER, viewer_key TEXT, created INTEGER, PRIMARY KEY(post_id,viewer_key));
+CREATE TABLE IF NOT EXISTS story_likes(story_id INTEGER, user_id INTEGER, PRIMARY KEY(story_id,user_id));
+CREATE TABLE IF NOT EXISTS message_reactions(message_id INTEGER, user_id INTEGER, emoji TEXT, PRIMARY KEY(message_id,user_id));`);
 const MUSIC = ['bhangra-beat','dhol-dhamaka','tumbi-tune','punjabi-party','romantic-slow','comedy-fun','bhangra-night','dhol-wedding','shagun-celebration','romantic-rain','sad-dil','sad-piano','party-bass','comedy-bounce','travel-road','boss-attitude','shanti-calm','birthday-party'];
 if (!db.prepare('PRAGMA table_info(posts)').all().some(c => c.name === 'music')) db.exec("ALTER TABLE posts ADD COLUMN music TEXT DEFAULT ''");
 if (!db.prepare('PRAGMA table_info(posts)').all().some(c => c.name === 'music_name')) db.exec("ALTER TABLE posts ADD COLUMN music_name TEXT DEFAULT ''");
@@ -33,6 +35,8 @@ if (!db.prepare('PRAGMA table_info(comments)').all().some(c => c.name === 'paren
 if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'last_seen')) db.exec("ALTER TABLE users ADD COLUMN last_seen INTEGER");
 if (!db.prepare('PRAGMA table_info(messages)').all().some(c => c.name === 'post_id')) db.exec("ALTER TABLE messages ADD COLUMN post_id INTEGER");
 if (!db.prepare('PRAGMA table_info(posts)').all().some(c => c.name === 'views')) db.exec("ALTER TABLE posts ADD COLUMN views INTEGER DEFAULT 0");
+if (!db.prepare('PRAGMA table_info(posts)').all().some(c => c.name === 'pinned')) db.exec("ALTER TABLE posts ADD COLUMN pinned INTEGER DEFAULT 0");
+if (!db.prepare('PRAGMA table_info(messages)').all().some(c => c.name === 'story_id')) db.exec("ALTER TABLE messages ADD COLUMN story_id INTEGER");
 const COUNTRIES = ['India', 'Hong Kong', 'Canada', 'China', 'United Kingdom', 'United States', 'Australia', 'Pakistan', 'Other'];
 // No country default: only a country the user actually chose is stored; missing/invalid stays empty (hidden in UI).
 const cleanCountry = v => COUNTRIES.includes(String(v || '').trim()) ? String(v).trim() : '';
@@ -53,8 +57,22 @@ const pub = u => u && ({ id: u.id, username: u.username, name: u.name, avatar: u
   followers: db.prepare('SELECT COUNT(*) c FROM follows WHERE following=?').get(u.id).c,
   following: db.prepare('SELECT COUNT(*) c FROM follows WHERE follower=?').get(u.id).c });
 const notify = (uid, actor, type, ref, text) => { if (uid !== actor) db.prepare('INSERT INTO notifications(user_id,actor_id,type,ref_id,text,created) VALUES(?,?,?,?,?,?)').run(uid, actor, type, ref || null, text, now()); };
+const mentionsIn = text => [...new Set([...String(text||'').matchAll(/@([a-z0-9._]{3,30})/gi)].map(m=>m[1].toLowerCase()))];
+function notifyMentions(text, actor, ref, where) { for (const name of mentionsIn(text)) { const u=db.prepare('SELECT id FROM users WHERE username=?').get(name); if(u) notify(u.id, actor.id, 'mention', ref, actor.username+' mentioned you in '+where); } }
+const hashtagsIn = text => [...new Set([...String(text||'').matchAll(/#([\p{L}\p{N}_]{1,50})/gu)].map(m=>m[1].toLowerCase()))];
+function trendingHashtags(viewer, limit=12) { const counts=new Map();
+ for(const post of db.prepare('SELECT caption,user_id FROM posts ORDER BY created DESC LIMIT 500').all()){ const o=db.prepare('SELECT * FROM users WHERE id=?').get(post.user_id); if(!o||!canSee(viewer,o))continue;
+  for(const tag of hashtagsIn(post.caption)) counts.set(tag,(counts.get(tag)||0)+1); }
+ return [...counts].map(([tag,count])=>({tag,count})).sort((a,b)=>b.count-a.count).slice(0,limit); }
+function suggestedUsers(viewer, limit=12) { const rows=db.prepare('SELECT * FROM users WHERE id<>?').all(viewer?viewer.id:-1);
+ return rows.filter(u=>!viewer||!db.prepare('SELECT 1 FROM follows WHERE follower=? AND following=?').get(viewer.id,u.id))
+  .map(u=>{ const mutual=viewer?db.prepare('SELECT COUNT(*) c FROM follows a JOIN follows b ON a.following=b.following WHERE a.follower=? AND b.follower=?').get(viewer.id,u.id).c:0;
+   const followers=db.prepare('SELECT COUNT(*) c FROM follows WHERE following=?').get(u.id).c;
+   const posts=db.prepare('SELECT COUNT(*) c FROM posts WHERE user_id=?').get(u.id).c;
+   return {...pub(u),following:false,requested:viewer?!!db.prepare('SELECT 1 FROM follow_requests WHERE follower=? AND following=?').get(viewer.id,u.id):false,mutual,reason:mutual?mutual+' mutual follow':followers?followers+' followers':'New on Saanjh',score:mutual*10+followers*2+posts}; })
+  .sort((a,b)=>b.score-a.score).slice(0,limit).map(({score,...u})=>u); }
 const canSee = (viewer, owner) => owner.privacy !== 'private' || (viewer && (viewer.id === owner.id || db.prepare('SELECT 1 FROM follows WHERE follower=? AND following=?').get(viewer.id, owner.id)));
-function postRow(p, viewer) { const u = db.prepare('SELECT * FROM users WHERE id=?').get(p.user_id); return { ...p, views: p.views || 0, user: pub(u),
+function postRow(p, viewer) { const u = db.prepare('SELECT * FROM users WHERE id=?').get(p.user_id); return { ...p, views: p.views || 0, pinned: !!p.pinned, hashtags: hashtagsIn(p.caption), user: pub(u),
   likes: db.prepare('SELECT COUNT(*) c FROM likes WHERE post_id=?').get(p.id).c,
   comments: db.prepare('SELECT COUNT(*) c FROM comments WHERE post_id=?').get(p.id).c,
   liked: viewer ? !!db.prepare('SELECT 1 FROM likes WHERE post_id=? AND user_id=?').get(p.id, viewer.id) : false,
@@ -80,8 +98,11 @@ function sharedPost(post, viewer) { if (!post) return null;
   return { id: post.id, kind: post.kind, media: post.media, caption: post.caption || '', views: post.views || 0,
     user: { username: u.username, name: u.name, avatar: u.avatar, is_online: isOnline(u) } }; }
 function messageRow(m, viewer) { const post = m.post_id ? db.prepare('SELECT * FROM posts WHERE id=?').get(m.post_id) : null;
-  return { ...m, post_id: m.post_id || null, post: sharedPost(post, viewer),
-    preview: m.post_id ? (post ? sharePreview(post) : '🔒 Private post') : null }; }
+  const story = m.story_id ? db.prepare('SELECT s.*,u.username,u.avatar,u.privacy FROM stories s JOIN users u ON u.id=s.user_id WHERE s.id=?').get(m.story_id) : null;
+  const reactions = db.prepare('SELECT emoji,COUNT(*) count,MAX(user_id=?) mine FROM message_reactions WHERE message_id=? GROUP BY emoji').all(viewer?viewer.id:-1,m.id).map(r=>({emoji:r.emoji,count:r.count,mine:!!r.mine}));
+  return { ...m, post_id: m.post_id || null, story_id: m.story_id || null, post: sharedPost(post, viewer), reactions,
+    story: story && canSee(viewer,{id:story.user_id,privacy:story.privacy}) ? {id:story.id,media:story.media,user:{username:story.username,avatar:story.avatar}} : null,
+    preview: m.story_id ? '💬 Story reply' : m.post_id ? (post ? sharePreview(post) : '🔒 Private post') : null }; }
 // Threaded comments: roots with replies nested (reply-to-reply flattens under its root, IG-style).
 // Old flat comments (parent_id NULL) stay roots, so existing threads keep showing.
 function threadedComments(postId) {
@@ -249,7 +270,7 @@ const server = http.createServer(async (req, res) => {
       .filter(r => canSee(me, db.prepare('SELECT * FROM users WHERE id=?').get(r.user_id)));
       const stories = db.prepare('SELECT s.*,u.username,u.avatar,u.privacy,u.last_seen FROM stories s JOIN users u ON u.id=s.user_id WHERE s.created>? ORDER BY s.created DESC').all(now() - 864e5)
         .filter(s => canSee(me, { id: s.user_id, privacy: s.privacy }))
-        .map(({ privacy, ...s }) => ({ ...s, is_online: isOnline(s), seen: me ? !!db.prepare('SELECT 1 FROM story_views WHERE story_id=? AND user_id=?').get(s.id, me.id) : false }));
+        .map(({ privacy, ...s }) => ({ ...s, is_online: isOnline(s), likes: db.prepare('SELECT COUNT(*) c FROM story_likes WHERE story_id=?').get(s.id).c, liked: me ? !!db.prepare('SELECT 1 FROM story_likes WHERE story_id=? AND user_id=?').get(s.id, me.id) : false, seen: me ? !!db.prepare('SELECT 1 FROM story_views WHERE story_id=? AND user_id=?').get(s.id, me.id) : false }));
       return send(res, 200, { posts: rows.map(r => postRow(r, me)), stories }); }
     if (p === '/api/reels') { const rows = db.prepare("SELECT * FROM posts WHERE kind='reel' ORDER BY created DESC LIMIT 100").all()
       .filter(r => canSee(me, db.prepare('SELECT * FROM users WHERE id=?').get(r.user_id))); return send(res, 200, { posts: rows.map(r => postRow(r, me)) }); }
@@ -257,12 +278,16 @@ const server = http.createServer(async (req, res) => {
       const users = db.prepare('SELECT * FROM users WHERE username LIKE ? OR name LIKE ? LIMIT 30').all(q, q).map(u=>({...pub(u),following:me?!!db.prepare('SELECT 1 FROM follows WHERE follower=? AND following=?').get(me.id,u.id):false,requested:me?!!db.prepare('SELECT 1 FROM follow_requests WHERE follower=? AND following=?').get(me.id,u.id):false}));
       const posts = db.prepare('SELECT * FROM posts WHERE caption LIKE ? ORDER BY created DESC LIMIT 60').all(q)
         .filter(r => canSee(me, db.prepare('SELECT * FROM users WHERE id=?').get(r.user_id))).map(r => postRow(r, me));
-      return send(res, 200, { users, posts }); }
+      return send(res, 200, { users, posts, hashtags: trendingHashtags(me), suggestions: suggestedUsers(me) }); }
     let m;
+    if (p === '/api/suggestions') return send(res, 200, { users: suggestedUsers(me) });
+    if (m = p.match(/^\/api\/hashtags\/(.+)$/)) { const tag=decodeURIComponent(m[1]).replace(/^#/,'').toLowerCase();
+      const posts=db.prepare('SELECT * FROM posts ORDER BY created DESC LIMIT 200').all().filter(r=>hashtagsIn(r.caption).includes(tag)&&canSee(me,db.prepare('SELECT * FROM users WHERE id=?').get(r.user_id))).map(r=>postRow(r,me));
+      return send(res,200,{tag,count:posts.length,posts,hashtags:trendingHashtags(me)}); }
     if (m = p.match(/^\/api\/users\/([\w.]+)$/)) { const u = db.prepare('SELECT * FROM users WHERE username=?').get(m[1].toLowerCase());
       if (!u) return send(res, 404, { error: 'user not found' });
       const visible = canSee(me, u);
-      const posts = visible ? db.prepare('SELECT * FROM posts WHERE user_id=? ORDER BY created DESC').all(u.id).map(r => postRow(r, me)) : [];
+      const posts = visible ? db.prepare('SELECT * FROM posts WHERE user_id=? ORDER BY COALESCE(pinned,0) DESC, created DESC').all(u.id).map(r => postRow(r, me)) : [];
       return send(res, 200, { user: pub(u), posts, private: !visible,
         following: me ? !!db.prepare('SELECT 1 FROM follows WHERE follower=? AND following=?').get(me.id, u.id) : false,
         requested: me ? !!db.prepare('SELECT 1 FROM follow_requests WHERE follower=? AND following=?').get(me.id, u.id) : false }); }
@@ -271,7 +296,7 @@ const server = http.createServer(async (req, res) => {
       const rows = m[2] === 'followers' ? db.prepare('SELECT u.* FROM follows f JOIN users u ON u.id=f.follower WHERE f.following=?').all(u.id)
         : db.prepare('SELECT u.* FROM follows f JOIN users u ON u.id=f.following WHERE f.follower=?').all(u.id);
       return send(res, 200, { users: rows.map(pub) }); }
-    if (m = p.match(/^\/api\/posts\/(\d+)$/)) { const post = db.prepare('SELECT * FROM posts WHERE id=?').get(+m[1]); if (!post) return send(res, 404, { error: 'post not found' });
+    if ((m = p.match(/^\/api\/posts\/(\d+)$/)) && req.method === 'GET') { const post = db.prepare('SELECT * FROM posts WHERE id=?').get(+m[1]); if (!post) return send(res, 404, { error: 'post not found' });
       const owner = db.prepare('SELECT * FROM users WHERE id=?').get(post.user_id); if (!canSee(me, owner)) return send(res, 403, { error: 'private account' });
       return send(res, 200, { post: postRow(post, me) }); }
     if ((m = p.match(/^\/api\/posts\/(\d+)\/view$/)) && req.method === 'POST') { const post = db.prepare('SELECT * FROM posts WHERE id=?').get(+m[1]); if (!post) return send(res, 404, { error: 'post not found' });
@@ -325,7 +350,42 @@ const server = http.createServer(async (req, res) => {
       const kind = fields.kind === 'story' ? 'story' : (file.mime.includes('video') || /\.(mp4|mov|webm)$/i.test(media) ? 'reel' : 'photo');
       if (kind === 'story') { const r = db.prepare('INSERT INTO stories(user_id,media,music,music_name,music_credit,created) VALUES(?,?,?,?,?,?)').run(me.id, media, music, musicName, musicCredit, now()); return send(res, 200, { id: r.lastInsertRowid, kind, music, music_name: musicName, music_credit: musicCredit }); }
       const r = db.prepare('INSERT INTO posts(user_id,kind,media,caption,music,music_name,music_credit,created) VALUES(?,?,?,?,?,?,?,?)').run(me.id, kind, media, fields.caption || '', music, musicName, musicCredit, now());
-      return send(res, 200, { post: postRow(db.prepare('SELECT * FROM posts WHERE id=?').get(r.lastInsertRowid), me) }); }
+      notifyMentions(fields.caption||'',me,r.lastInsertRowid,'a post'); return send(res, 200, { post: postRow(db.prepare('SELECT * FROM posts WHERE id=?').get(r.lastInsertRowid), me) }); }
+    if ((m = p.match(/^\/api\/posts\/(\d+)$/)) && (req.method === 'PUT' || req.method === 'DELETE')) { const post=db.prepare('SELECT * FROM posts WHERE id=?').get(+m[1]); if(!post)return send(res,404,{error:'post not found'});
+      if(post.user_id!==me.id)return send(res,403,{error:'sirf apni post badal sakde ho'});
+      if(req.method==='DELETE'){ for(const t of ['likes','saves','comments','post_views'])db.prepare(`DELETE FROM ${t} WHERE post_id=?`).run(post.id);
+        db.prepare('DELETE FROM posts WHERE id=?').run(post.id);
+        if(post.media&&post.media.startsWith('/uploads/')&&!path.basename(post.media).startsWith('seed-'))try{fs.unlinkSync(path.join(UP,path.basename(post.media)))}catch{}
+        return send(res,200,{ok:true,deleted:post.id}); }
+      const {caption}=await json(req); const clean=String(caption??'').trim().slice(0,2200);
+      const before=new Set(mentionsIn(post.caption));
+      db.prepare('UPDATE posts SET caption=? WHERE id=?').run(clean,post.id);
+      notifyMentions(mentionsIn(clean).filter(x=>!before.has(x)).map(x=>'@'+x).join(' '),me,post.id,'a post');
+      return send(res,200,{post:postRow(db.prepare('SELECT * FROM posts WHERE id=?').get(post.id),me)}); }
+    if ((m = p.match(/^\/api\/posts\/(\d+)\/pin$/)) && req.method === 'POST') { const post=db.prepare('SELECT * FROM posts WHERE id=?').get(+m[1]); if(!post)return send(res,404,{error:'post not found'});
+      if(post.user_id!==me.id)return send(res,403,{error:'sirf apni post pin kar sakde ho'});
+      if(!post.pinned && db.prepare('SELECT COUNT(*) c FROM posts WHERE user_id=? AND COALESCE(pinned,0)=1').get(me.id).c>=3)return send(res,400,{error:'Sirf 3 posts pin ho sakdiya ne'});
+      db.prepare('UPDATE posts SET pinned=? WHERE id=?').run(post.pinned?0:1,post.id);
+      return send(res,200,{post:postRow(db.prepare('SELECT * FROM posts WHERE id=?').get(post.id),me)}); }
+    if ((m = p.match(/^\/api\/stories\/(\d+)\/(like|reply)$/)) && req.method === 'POST') { const story=db.prepare('SELECT * FROM stories WHERE id=?').get(+m[1]); if(!story)return send(res,404,{error:'story not found'});
+      const owner=db.prepare('SELECT * FROM users WHERE id=?').get(story.user_id); if(!owner||!canSee(me,owner))return send(res,403,{error:'private account'});
+      if(m[2]==='like'){ if(story.user_id===me.id)return send(res,400,{error:'apni story like nahi'});
+        if(db.prepare('SELECT 1 FROM story_likes WHERE story_id=? AND user_id=?').get(story.id,me.id))db.prepare('DELETE FROM story_likes WHERE story_id=? AND user_id=?').run(story.id,me.id);
+        else{db.prepare('INSERT INTO story_likes VALUES(?,?)').run(story.id,me.id);notify(story.user_id,me.id,'story_like',story.id,me.username+' liked your story ❤️');}
+        return send(res,200,{ok:true,likes:db.prepare('SELECT COUNT(*) c FROM story_likes WHERE story_id=?').get(story.id).c,liked:!!db.prepare('SELECT 1 FROM story_likes WHERE story_id=? AND user_id=?').get(story.id,me.id)}); }
+      if(story.user_id===me.id)return send(res,400,{error:'apni story te reply nahi'});
+      const {text}=await json(req); const clean=String(text||'').trim().slice(0,1000); if(!clean)return send(res,400,{error:'reply empty'});
+      const r=db.prepare('INSERT INTO messages(from_id,to_id,text,created,story_id) VALUES(?,?,?,?,?)').run(me.id,story.user_id,clean,now(),story.id);
+      notify(story.user_id,me.id,'story_reply',story.id,me.username+' replied to your story: '+clean.slice(0,60));
+      return send(res,200,{id:r.lastInsertRowid,message:messageRow(db.prepare('SELECT * FROM messages WHERE id=?').get(r.lastInsertRowid),me)}); }
+    if ((m = p.match(/^\/api\/messages\/(\d+)\/react$/)) && req.method === 'POST') { const msg=db.prepare('SELECT * FROM messages WHERE id=?').get(+m[1]); if(!msg)return send(res,404,{error:'message not found'});
+      if(msg.from_id!==me.id&&msg.to_id!==me.id)return send(res,403,{error:'not your conversation'});
+      const {emoji}=await json(req); const clean=['❤️','😂','🔥','👍','😮','😢'].includes(emoji)?emoji:'❤️';
+      const old=db.prepare('SELECT emoji FROM message_reactions WHERE message_id=? AND user_id=?').get(msg.id,me.id);
+      if(old&&old.emoji===clean)db.prepare('DELETE FROM message_reactions WHERE message_id=? AND user_id=?').run(msg.id,me.id);
+      else{db.prepare('INSERT INTO message_reactions VALUES(?,?,?) ON CONFLICT(message_id,user_id) DO UPDATE SET emoji=excluded.emoji').run(msg.id,me.id,clean);
+        notify(msg.from_id===me.id?msg.to_id:msg.from_id,me.id,'message_reaction',msg.id,me.username+' reacted '+clean+' to your message');}
+      return send(res,200,{message:messageRow(msg,me)}); }
     if (m = p.match(/^\/api\/posts\/(\d+)\/(like|save)$/)) { const post = db.prepare('SELECT * FROM posts WHERE id=?').get(+m[1]); if (!post) return send(res, 404, { error: 'post not found' });
       const table = m[2] === 'like' ? 'likes' : 'saves';
       if (db.prepare(`SELECT 1 FROM ${table} WHERE post_id=? AND user_id=?`).get(post.id, me.id)) db.prepare(`DELETE FROM ${table} WHERE post_id=? AND user_id=?`).run(post.id, me.id);
@@ -352,6 +412,7 @@ const server = http.createServer(async (req, res) => {
         notify(parent.user_id, me.id, 'reply', post.id, me.username + ' replied to your comment: ' + clean.slice(0, 60));
         if (post.user_id !== parent.user_id) notify(post.user_id, me.id, 'comment', post.id, me.username + ' commented: ' + clean.slice(0, 60));
       } else notify(post.user_id, me.id, 'comment', post.id, me.username + ' commented: ' + clean.slice(0, 60));
+      notifyMentions(clean,me,post.id,'a comment');
       return send(res, 200, { id: r.lastInsertRowid, comment, total: db.prepare('SELECT COUNT(*) c FROM comments WHERE post_id=?').get(post.id).c }); }
     if (m = p.match(/^\/api\/users\/([\w.]+)\/follow$/)) { const u = db.prepare('SELECT * FROM users WHERE username=?').get(m[1].toLowerCase());
       if (!u || u.id === me.id) return send(res, 400, { error: 'cannot follow' });
