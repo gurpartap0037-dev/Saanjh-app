@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS posts(id INTEGER PRIMARY KEY, user_id INTEGER REFEREN
 CREATE TABLE IF NOT EXISTS stories(id INTEGER PRIMARY KEY, user_id INTEGER, media TEXT, created INTEGER);
 CREATE TABLE IF NOT EXISTS likes(post_id INTEGER, user_id INTEGER, PRIMARY KEY(post_id,user_id));
 CREATE TABLE IF NOT EXISTS saves(post_id INTEGER, user_id INTEGER, PRIMARY KEY(post_id,user_id));
-CREATE TABLE IF NOT EXISTS comments(id INTEGER PRIMARY KEY, post_id INTEGER, user_id INTEGER, text TEXT, created INTEGER);
+CREATE TABLE IF NOT EXISTS comments(id INTEGER PRIMARY KEY, post_id INTEGER, user_id INTEGER, text TEXT, created INTEGER, parent_id INTEGER);
 CREATE TABLE IF NOT EXISTS follows(follower INTEGER, following INTEGER, PRIMARY KEY(follower,following));
 CREATE TABLE IF NOT EXISTS follow_requests(follower INTEGER, following INTEGER, PRIMARY KEY(follower,following));
 CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, from_id INTEGER, to_id INTEGER, text TEXT, created INTEGER);
@@ -28,6 +28,7 @@ if (!db.prepare('PRAGMA table_info(stories)').all().some(c => c.name === 'music'
 if (!db.prepare('PRAGMA table_info(stories)').all().some(c => c.name === 'music_name')) db.exec("ALTER TABLE stories ADD COLUMN music_name TEXT DEFAULT ''");
 if (!db.prepare('PRAGMA table_info(posts)').all().some(c => c.name === 'music_credit')) db.exec("ALTER TABLE posts ADD COLUMN music_credit TEXT DEFAULT ''");
 if (!db.prepare('PRAGMA table_info(stories)').all().some(c => c.name === 'music_credit')) db.exec("ALTER TABLE stories ADD COLUMN music_credit TEXT DEFAULT ''");
+if (!db.prepare('PRAGMA table_info(comments)').all().some(c => c.name === 'parent_id')) db.exec("ALTER TABLE comments ADD COLUMN parent_id INTEGER");
 const now = () => Date.now();
 const hash = p => { const s = crypto.randomBytes(16).toString('hex'); return s + ':' + crypto.scryptSync(p, s, 64).toString('hex'); };
 const verify = (p, h) => { if (!h) return false; const [s, x] = h.split(':'); return crypto.timingSafeEqual(Buffer.from(x, 'hex'), crypto.scryptSync(p, s, 64)); };
@@ -44,6 +45,23 @@ function postRow(p, viewer) { const u = db.prepare('SELECT * FROM users WHERE id
   comments: db.prepare('SELECT COUNT(*) c FROM comments WHERE post_id=?').get(p.id).c,
   liked: viewer ? !!db.prepare('SELECT 1 FROM likes WHERE post_id=? AND user_id=?').get(p.id, viewer.id) : false,
   saved: viewer ? !!db.prepare('SELECT 1 FROM saves WHERE post_id=? AND user_id=?').get(p.id, viewer.id) : false }; }
+// Threaded comments: roots with replies nested (reply-to-reply flattens under its root, IG-style).
+// Old flat comments (parent_id NULL) stay roots, so existing threads keep showing.
+function threadedComments(postId) {
+  const rows = db.prepare('SELECT c.*,u.username,u.avatar FROM comments c JOIN users u ON u.id=c.user_id WHERE c.post_id=? ORDER BY c.created,c.id').all(postId);
+  const byId = new Map(rows.map(c => [c.id, { ...c, parent_id: c.parent_id || null, replies: [] }]));
+  const roots = [];
+  for (const c of byId.values()) {
+    const parent = c.parent_id ? byId.get(c.parent_id) : null;
+    if (!parent) { roots.push(c); continue; }
+    c.reply_to_username = parent.username;
+    let root = parent, guard = 0;
+    while (root.parent_id && byId.get(root.parent_id) && guard++ < 100) root = byId.get(root.parent_id);
+    c.root_id = root.id; if (root === c) roots.push(c); else root.replies.push(c);
+  }
+  for (const r of roots) { r.root_id = r.id; r.reply_count = r.replies.length; }
+  return { comments: roots, total: rows.length };
+}
 // seed owner + reels (idempotent)
 if (!db.prepare("SELECT id FROM users WHERE username='gurpartapsinghhk'").get())
   db.prepare("INSERT INTO users(username,name,bio,country,lang,is_owner,created) VALUES('gurpartapsinghhk','Gurpartap Singh HK','Hong Kong 🇭🇰 | Punjab ❤️ Reels • Food • Daily Life','Hong Kong','pa',1,?)").run(now());
@@ -208,7 +226,7 @@ const server = http.createServer(async (req, res) => {
       const owner = db.prepare('SELECT * FROM users WHERE id=?').get(post.user_id); if (!canSee(me, owner)) return send(res, 403, { error: 'private account' });
       return send(res, 200, { post: postRow(post, me) }); }
     if ((m = p.match(/^\/api\/posts\/(\d+)\/comments$/)) && req.method === 'GET') { const post = db.prepare('SELECT * FROM posts WHERE id=?').get(+m[1]); if (!post) return send(res, 404, { error: 'post not found' });
-      return send(res, 200, { comments: db.prepare('SELECT c.*,u.username,u.avatar FROM comments c JOIN users u ON u.id=c.user_id WHERE c.post_id=? ORDER BY c.created').all(post.id) }); }
+      return send(res, 200, threadedComments(post.id)); }
     // auth required below
     if (!me) return send(res, 401, { error: 'login first' });
     if (p === '/api/admin/stats' && req.method === 'GET') { if (!me.is_owner) return send(res, 403, { error: 'owner only' });
@@ -258,11 +276,27 @@ const server = http.createServer(async (req, res) => {
       else { db.prepare(`INSERT INTO ${table} VALUES(?,?)`).run(post.id, me.id); if (m[2] === 'like') notify(post.user_id, me.id, 'like', post.id, me.username + ' liked your post'); }
       return send(res, 200, { post: postRow(post, me) }); }
     if (m = p.match(/^\/api\/posts\/(\d+)\/comments$/)) { const post = db.prepare('SELECT * FROM posts WHERE id=?').get(+m[1]); if (!post) return send(res, 404, { error: 'post not found' });
-      if (req.method === 'GET') return send(res, 200, { comments: db.prepare('SELECT c.*,u.username,u.avatar FROM comments c JOIN users u ON u.id=c.user_id WHERE c.post_id=? ORDER BY c.created').all(post.id) });
-      const { text } = await json(req); if (!text) return send(res, 400, { error: 'comment empty' });
-      const r = db.prepare('INSERT INTO comments(post_id,user_id,text,created) VALUES(?,?,?,?)').run(post.id, me.id, text, now());
-      notify(post.user_id, me.id, 'comment', post.id, me.username + ' commented: ' + text.slice(0, 60));
-      return send(res, 200, { id: r.lastInsertRowid }); }
+      if (req.method === 'GET') return send(res, 200, threadedComments(post.id));
+      const { text, parent_id } = await json(req);
+      const clean = String(text || '').trim(); if (!clean) return send(res, 400, { error: 'comment empty' });
+      let parent = null;
+      if (parent_id !== undefined && parent_id !== null && parent_id !== '') {
+        if (!Number.isInteger(+parent_id) || +parent_id <= 0) return send(res, 400, { error: 'parent comment galat hai' });
+        parent = db.prepare('SELECT c.*,u.username FROM comments c JOIN users u ON u.id=c.user_id WHERE c.id=? AND c.post_id=?').get(+parent_id, post.id);
+        if (!parent) return send(res, 400, { error: 'parent comment nahi milya' });
+      }
+      const r = db.prepare('INSERT INTO comments(post_id,user_id,text,created,parent_id) VALUES(?,?,?,?,?)').run(post.id, me.id, clean, now(), parent ? parent.id : null);
+      const comment = db.prepare('SELECT c.*,u.username,u.avatar FROM comments c JOIN users u ON u.id=c.user_id WHERE c.id=?').get(r.lastInsertRowid);
+      if (parent) { comment.reply_to_username = parent.username;
+        let root = parent, guard = 0;
+        while (root.parent_id && guard++ < 100) { const up = db.prepare('SELECT * FROM comments WHERE id=? AND post_id=?').get(root.parent_id, post.id); if (!up) break; root = up; }
+        comment.root_id = root.id;
+      } else comment.root_id = comment.id;
+      if (parent) {
+        notify(parent.user_id, me.id, 'reply', post.id, me.username + ' replied to your comment: ' + clean.slice(0, 60));
+        if (post.user_id !== parent.user_id) notify(post.user_id, me.id, 'comment', post.id, me.username + ' commented: ' + clean.slice(0, 60));
+      } else notify(post.user_id, me.id, 'comment', post.id, me.username + ' commented: ' + clean.slice(0, 60));
+      return send(res, 200, { id: r.lastInsertRowid, comment, total: db.prepare('SELECT COUNT(*) c FROM comments WHERE post_id=?').get(post.id).c }); }
     if (m = p.match(/^\/api\/users\/([\w.]+)\/follow$/)) { const u = db.prepare('SELECT * FROM users WHERE username=?').get(m[1].toLowerCase());
       if (!u || u.id === me.id) return send(res, 400, { error: 'cannot follow' });
       if (db.prepare('SELECT 1 FROM follows WHERE follower=? AND following=?').get(me.id, u.id)) { db.prepare('DELETE FROM follows WHERE follower=? AND following=?').run(me.id, u.id); return send(res, 200, { following: false }); }
