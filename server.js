@@ -22,6 +22,9 @@ CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, from_id INTEGER, to_
 CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY, user_id INTEGER, actor_id INTEGER, type TEXT, ref_id INTEGER, text TEXT, seen INTEGER DEFAULT 0, created INTEGER);`);
 const MUSIC = ['bhangra-beat','dhol-dhamaka','tumbi-tune','punjabi-party','romantic-slow','comedy-fun','bhangra-night','dhol-wedding','shagun-celebration','romantic-rain','sad-dil','sad-piano','party-bass','comedy-bounce','travel-road','boss-attitude','shanti-calm','birthday-party'];
 if (!db.prepare('PRAGMA table_info(posts)').all().some(c => c.name === 'music')) db.exec("ALTER TABLE posts ADD COLUMN music TEXT DEFAULT ''");
+if (!db.prepare('PRAGMA table_info(posts)').all().some(c => c.name === 'music_name')) db.exec("ALTER TABLE posts ADD COLUMN music_name TEXT DEFAULT ''");
+if (!db.prepare('PRAGMA table_info(stories)').all().some(c => c.name === 'music')) db.exec("ALTER TABLE stories ADD COLUMN music TEXT DEFAULT ''");
+if (!db.prepare('PRAGMA table_info(stories)').all().some(c => c.name === 'music_name')) db.exec("ALTER TABLE stories ADD COLUMN music_name TEXT DEFAULT ''");
 const now = () => Date.now();
 const hash = p => { const s = crypto.randomBytes(16).toString('hex'); return s + ':' + crypto.scryptSync(p, s, 64).toString('hex'); };
 const verify = (p, h) => { if (!h) return false; const [s, x] = h.split(':'); return crypto.timingSafeEqual(Buffer.from(x, 'hex'), crypto.scryptSync(p, s, 64)); };
@@ -52,17 +55,26 @@ function body(req) { return new Promise((ok, no) => { let d = []; let n = 0; req
 async function json(req) { const b = await body(req); return b.length ? JSON.parse(b) : {}; }
 // minimal multipart parser: returns {fields, file:{filename,data,mime}}
 async function multipart(req) { const buf = await body(req); const ct = req.headers['content-type'] || ''; const m = ct.match(/boundary=(.+)$/); if (!m) throw new Error('no boundary');
-  const boundary = Buffer.from('--' + m[1]); const fields = {}; let file = null; let i = buf.indexOf(boundary);
+  const boundary = Buffer.from('--' + m[1]); const fields = {}; const files = {}; let file = null; let i = buf.indexOf(boundary);
   while (i >= 0) { let j = buf.indexOf(boundary, i + boundary.length); if (j < 0) break; let part = buf.subarray(i + boundary.length + 2, j - 2); const sep = part.indexOf('\r\n\r\n');
     if (sep > 0) { const head = part.subarray(0, sep).toString(); const data = part.subarray(sep + 4);
       const name = (head.match(/name="([^"]+)"/) || [])[1]; const fn = (head.match(/filename="([^"]*)"/) || [])[1];
-      if (fn) file = { filename: fn, data, mime: (head.match(/Content-Type:\s*(.+)/i) || [])[1] || '' }; else if (name) fields[name] = data.toString(); }
+      if (fn) { const f = { filename: fn, data, mime: ((head.match(/Content-Type:\s*(.+)/i) || [])[1] || '').trim() }; if (name) files[name] = f; if (!file || name === 'file') file = f; } else if (name) fields[name] = data.toString(); }
     i = j; }
-  return { fields, file }; }
+  return { fields, file, files }; }
 function saveFile(file) { const ext = (path.extname(file.filename || '') || (file.mime.includes('video') ? '.mp4' : '.jpg')).toLowerCase().replace(/[^.a-z0-9]/g, '');
   if (!['.jpg','.jpeg','.png','.webp','.gif','.mp4','.mov','.webm'].includes(ext)) throw new Error('file type not allowed');
   const name = crypto.randomBytes(10).toString('hex') + ext; fs.writeFileSync(path.join(UP, name), file.data); return '/uploads/' + name; }
-const MIME = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.png':'image/png', '.jpg':'image/jpeg', '.mp4':'video/mp4', '.webm':'video/webm', '.json':'application/json', '.svg':'image/svg+xml', '.mp3':'audio/mpeg' };
+const AUDIO_EXTS = ['.mp3','.m4a','.ogg','.wav'];
+const cleanSongName = n => String(n || '').split(/[\\/]/).pop().replace(/\.(mp3|m4a|ogg|wav)$/i, '').replace(/[_-]+/g, ' ').replace(/[\u0000-\u001f<>"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Apna song';
+function checkAudio(file) { const ext = path.extname(file.filename || '').toLowerCase();
+  if (!AUDIO_EXTS.includes(ext)) throw new Error('Song type mp3/m4a/ogg/wav hona chahida hai');
+  if (file.mime && !/^(audio\/|application\/octet-stream)/i.test(file.mime)) throw new Error('Song file audio honi chahidi hai');
+  if (!file.data || !file.data.length) throw new Error('Song file khaali hai');
+  if (file.data.length > 15e6) throw new Error('Song 15MB to vadda hai'); }
+function saveAudio(file) { checkAudio(file); const ext = path.extname(file.filename).toLowerCase();
+  const name = 'song-' + crypto.randomBytes(10).toString('hex') + ext; fs.writeFileSync(path.join(UP, name), file.data); return '/uploads/' + name; }
+const MIME = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.png':'image/png', '.jpg':'image/jpeg', '.mp4':'video/mp4', '.webm':'video/webm', '.json':'application/json', '.svg':'image/svg+xml', '.mp3':'audio/mpeg', '.m4a':'audio/mp4', '.ogg':'audio/ogg', '.wav':'audio/wav', '.jpeg':'image/jpeg', '.webp':'image/webp', '.gif':'image/gif', '.mov':'video/quicktime' };
 function serveFile(res, file) { if (!fs.existsSync(file)) { res.writeHead(404); return res.end('not found'); }
   const st = fs.statSync(file); res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Content-Length': st.size, 'Accept-Ranges': 'bytes', 'Cache-Control': path.extname(file)==='.html'?'no-store':'public, max-age=86400' }); fs.createReadStream(file).pipe(res); }
 
@@ -75,7 +87,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/music/')) { const name = path.basename(p); if (!MUSIC.includes(name.replace('.mp3',''))) { res.writeHead(404); return res.end('not found'); } return serveFile(res, path.join(PUB, 'music', name)); }
     if (p.startsWith('/uploads/')) { const f = path.join(UP, path.basename(p)); // range support for video
       if (req.headers.range && fs.existsSync(f)) { const st = fs.statSync(f); const [a, b] = req.headers.range.replace('bytes=', '').split('-'); const start = +a || 0, end = b ? +b : st.size - 1;
-        res.writeHead(206, { 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1, 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'public, max-age=86400' });
+        res.writeHead(206, { 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1, 'Content-Type': MIME[path.extname(f).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'public, max-age=86400' });
         return fs.createReadStream(f, { start, end }).pipe(res); }
       return serveFile(res, f); }
     if (p === '/api/health') return send(res, 200, { ok: true, app: 'Saanjh', users: db.prepare('SELECT COUNT(*) c FROM users').get().c, posts: db.prepare('SELECT COUNT(*) c FROM posts').get().c });
@@ -144,11 +156,15 @@ const server = http.createServer(async (req, res) => {
       if (me.pass && !verify(oldPassword || '', me.pass)) return send(res, 401, { error: 'old password wrong' });
       if (!newPassword || newPassword.length < 6) return send(res, 400, { error: 'Password 6+ characters' });
       db.prepare('UPDATE users SET pass=? WHERE id=?').run(hash(newPassword), me.id); return send(res, 200, { ok: true }); }
-    if (p === '/api/posts' && req.method === 'POST') { const { fields, file } = await multipart(req); if (!file) return send(res, 400, { error: 'photo/video needed' });
-      const media = saveFile(file); const kind = fields.kind === 'story' ? 'story' : (file.mime.includes('video') || /\.(mp4|mov|webm)$/i.test(media) ? 'reel' : 'photo');
-      if (kind === 'story') { const r = db.prepare('INSERT INTO stories(user_id,media,created) VALUES(?,?,?)').run(me.id, media, now()); return send(res, 200, { id: r.lastInsertRowid, kind }); }
-      const music = MUSIC.includes(fields.music) ? fields.music : '';
-      const r = db.prepare('INSERT INTO posts(user_id,kind,media,caption,music,created) VALUES(?,?,?,?,?,?)').run(me.id, kind, media, fields.caption || '', music, now());
+    if (p === '/api/posts' && req.method === 'POST') { const { fields, file, files } = await multipart(req); if (!file) return send(res, 400, { error: 'photo/video needed' });
+      const audio = files.audio || null;
+      let media, music = MUSIC.includes(fields.music) ? fields.music : '', musicName = '';
+      try { if (audio) checkAudio(audio); media = saveFile(file);
+        if (audio) { music = saveAudio(audio); musicName = cleanSongName(fields.music_name || audio.filename); } }
+      catch (e) { return send(res, 400, { error: e.message }); }
+      const kind = fields.kind === 'story' ? 'story' : (file.mime.includes('video') || /\.(mp4|mov|webm)$/i.test(media) ? 'reel' : 'photo');
+      if (kind === 'story') { const r = db.prepare('INSERT INTO stories(user_id,media,music,music_name,created) VALUES(?,?,?,?,?)').run(me.id, media, music, musicName, now()); return send(res, 200, { id: r.lastInsertRowid, kind, music, music_name: musicName }); }
+      const r = db.prepare('INSERT INTO posts(user_id,kind,media,caption,music,music_name,created) VALUES(?,?,?,?,?,?,?)').run(me.id, kind, media, fields.caption || '', music, musicName, now());
       return send(res, 200, { post: postRow(db.prepare('SELECT * FROM posts WHERE id=?').get(r.lastInsertRowid), me) }); }
     if (m = p.match(/^\/api\/posts\/(\d+)\/(like|save)$/)) { const post = db.prepare('SELECT * FROM posts WHERE id=?').get(+m[1]); if (!post) return send(res, 404, { error: 'post not found' });
       const table = m[2] === 'like' ? 'likes' : 'saves';
