@@ -196,15 +196,22 @@ async function jamendoSongs(q) {
   }
   return out;
 }
+const SONG_EXPAND={punjabi:['party','dance','pop'],bhangra:['party','dance'],hindi:['love','romantic','pop'],bollywood:['love','party','pop'],india:['love','pop'],trending:[''],popular:[''],wedding:['love','party'],birthday:['party','happy'],attitude:['rap','hip hop'],romantic:['love','romantic'],dance:['dance'],party:['party','dance'],love:['love','romantic'],sad:['sad'],pop:['pop']};
 async function onlineSongs(q) {
-  const key = q.toLowerCase(); const hit = songCache.get(key);
-  if (hit && Date.now() - hit.at < 10 * 60e3) return hit.songs;
-  const [jam, cc] = await Promise.allSettled([jamendoSongs(q), ccMixterSongs(q)]);
-  const seen = new Set(), songs = [];
-  for (const s of [...(jam.status === 'fulfilled' ? jam.value : []), ...(cc.status === 'fulfilled' ? cc.value : [])])
-    if (!seen.has(s.stream)) { seen.add(s.stream); songs.push(s); }
-  const top = songs.slice(0, 30);
-  if (top.length) songCache.set(key, { at: Date.now(), songs: top });
+  const key=q.toLowerCase(); const hit=songCache.get(key);
+  if(hit&&Date.now()-hit.at<10*60e3)return hit.songs;
+  const terms=SONG_EXPAND[key]||[q];
+  const jobs=[jamendoSongs(q),...terms.map(t=>ccMixterSongs(t))];
+  const settled=await Promise.allSettled(jobs);
+  const seen=new Set(),songs=[];
+  for(const r of settled)if(r.status==='fulfilled')for(const x of r.value)if(!seen.has(x.stream)){seen.add(x.stream);songs.push(x)}
+  // reel-friendly first: 30s-5min, then rest
+  songs.sort((a,b)=>((a.duration&&a.duration>=30&&a.duration<=330)?0:1)-((b.duration&&b.duration>=30&&b.duration<=330)?0:1));
+  let top=songs.slice(0,30);
+  if(!top.length&&key){const fb=await Promise.allSettled([ccMixterSongs('pop'),ccMixterSongs('love')]);
+    for(const r of fb)if(r.status==='fulfilled')for(const x of r.value)if(!seen.has(x.stream)){seen.add(x.stream);top.push({...x,fallback:true})}
+    top=top.slice(0,30)}
+  if(top.length)songCache.set(key,{at:Date.now(),songs:top});
   return top;
 }
 const ONLINE_HOSTS = /(^|\.)(ccmixter\.org|jamendo\.com|soundfreely\.com)$/i;
@@ -328,7 +335,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/songs' && req.method === 'GET') { const q = (url.searchParams.get('q') || '').trim().slice(0, 60);
       const songs = await onlineSongs(q);
       return send(res, 200, { songs, jamendo: !!process.env.JAMENDO_CLIENT_ID,
-        note: songs.length ? '' : 'Online song nahi milya, hor naam try karo' }); }
+        note: songs.some(x=>x.fallback)?'Eh naam te song nahi milya, trending songs dikha rahe haan':'' }); }
     if (p === '/api/profile' && req.method === 'PUT') { const { name, bio, country, lang, privacy } = await json(req);
       db.prepare('UPDATE users SET name=?,bio=?,country=?,lang=?,privacy=? WHERE id=?').run(name ?? me.name, bio ?? me.bio, country === undefined ? (me.country || '') : (String(country).trim() === (me.country || '') ? (me.country || '') : cleanCountry(country)), lang ?? me.lang, privacy === 'private' ? 'private' : 'public', me.id);
       return send(res, 200, { user: pub(db.prepare('SELECT * FROM users WHERE id=?').get(me.id)) }); }
