@@ -20,7 +20,8 @@ CREATE TABLE IF NOT EXISTS follows(follower INTEGER, following INTEGER, PRIMARY 
 CREATE TABLE IF NOT EXISTS follow_requests(follower INTEGER, following INTEGER, PRIMARY KEY(follower,following));
 CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, from_id INTEGER, to_id INTEGER, text TEXT, created INTEGER);
 CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY, user_id INTEGER, actor_id INTEGER, type TEXT, ref_id INTEGER, text TEXT, seen INTEGER DEFAULT 0, created INTEGER);
-CREATE TABLE IF NOT EXISTS story_views(story_id INTEGER, user_id INTEGER, created INTEGER, PRIMARY KEY(story_id,user_id));`);
+CREATE TABLE IF NOT EXISTS story_views(story_id INTEGER, user_id INTEGER, created INTEGER, PRIMARY KEY(story_id,user_id));
+CREATE TABLE IF NOT EXISTS post_views(post_id INTEGER, viewer_key TEXT, created INTEGER, PRIMARY KEY(post_id,viewer_key));`);
 const MUSIC = ['bhangra-beat','dhol-dhamaka','tumbi-tune','punjabi-party','romantic-slow','comedy-fun','bhangra-night','dhol-wedding','shagun-celebration','romantic-rain','sad-dil','sad-piano','party-bass','comedy-bounce','travel-road','boss-attitude','shanti-calm','birthday-party'];
 if (!db.prepare('PRAGMA table_info(posts)').all().some(c => c.name === 'music')) db.exec("ALTER TABLE posts ADD COLUMN music TEXT DEFAULT ''");
 if (!db.prepare('PRAGMA table_info(posts)').all().some(c => c.name === 'music_name')) db.exec("ALTER TABLE posts ADD COLUMN music_name TEXT DEFAULT ''");
@@ -31,6 +32,7 @@ if (!db.prepare('PRAGMA table_info(stories)').all().some(c => c.name === 'music_
 if (!db.prepare('PRAGMA table_info(comments)').all().some(c => c.name === 'parent_id')) db.exec("ALTER TABLE comments ADD COLUMN parent_id INTEGER");
 if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'last_seen')) db.exec("ALTER TABLE users ADD COLUMN last_seen INTEGER");
 if (!db.prepare('PRAGMA table_info(messages)').all().some(c => c.name === 'post_id')) db.exec("ALTER TABLE messages ADD COLUMN post_id INTEGER");
+if (!db.prepare('PRAGMA table_info(posts)').all().some(c => c.name === 'views')) db.exec("ALTER TABLE posts ADD COLUMN views INTEGER DEFAULT 0");
 const COUNTRIES = ['India', 'Hong Kong', 'Canada', 'China', 'United Kingdom', 'United States', 'Australia', 'Pakistan', 'Other'];
 // No country default: only a country the user actually chose is stored; missing/invalid stays empty (hidden in UI).
 const cleanCountry = v => COUNTRIES.includes(String(v || '').trim()) ? String(v).trim() : '';
@@ -47,21 +49,35 @@ function touchSeen(u) { if (!u) return; const t = now();
 const pub = u => u && ({ id: u.id, username: u.username, name: u.name, avatar: u.avatar, bio: u.bio, country: u.country, lang: u.lang, privacy: u.privacy, is_owner: !!u.is_owner,
   is_online: isOnline(u), last_seen: u.last_seen || null,
   posts: db.prepare('SELECT COUNT(*) c FROM posts WHERE user_id=?').get(u.id).c,
+  total_views: db.prepare('SELECT COALESCE(SUM(views),0) c FROM posts WHERE user_id=?').get(u.id).c,
   followers: db.prepare('SELECT COUNT(*) c FROM follows WHERE following=?').get(u.id).c,
   following: db.prepare('SELECT COUNT(*) c FROM follows WHERE follower=?').get(u.id).c });
 const notify = (uid, actor, type, ref, text) => { if (uid !== actor) db.prepare('INSERT INTO notifications(user_id,actor_id,type,ref_id,text,created) VALUES(?,?,?,?,?,?)').run(uid, actor, type, ref || null, text, now()); };
 const canSee = (viewer, owner) => owner.privacy !== 'private' || (viewer && (viewer.id === owner.id || db.prepare('SELECT 1 FROM follows WHERE follower=? AND following=?').get(viewer.id, owner.id)));
-function postRow(p, viewer) { const u = db.prepare('SELECT * FROM users WHERE id=?').get(p.user_id); return { ...p, user: pub(u),
+function postRow(p, viewer) { const u = db.prepare('SELECT * FROM users WHERE id=?').get(p.user_id); return { ...p, views: p.views || 0, user: pub(u),
   likes: db.prepare('SELECT COUNT(*) c FROM likes WHERE post_id=?').get(p.id).c,
   comments: db.prepare('SELECT COUNT(*) c FROM comments WHERE post_id=?').get(p.id).c,
   liked: viewer ? !!db.prepare('SELECT 1 FROM likes WHERE post_id=? AND user_id=?').get(p.id, viewer.id) : false,
   saved: viewer ? !!db.prepare('SELECT 1 FROM saves WHERE post_id=? AND user_id=?').get(p.id, viewer.id) : false }; }
+// Views: ik viewer (logged user ja guest session) ik post nu 6 ghante vich ik vaar count hunda hai.
+const VIEW_DEDUPE_MS = 6 * 3600e3;
+function recordView(post, viewer, sessionId, req) {
+  let key;
+  if (viewer) key = 'u:' + viewer.id;
+  else if (/^[A-Za-z0-9_-]{8,64}$/.test(String(sessionId || ''))) key = 'g:' + sessionId;
+  else key = 'g:' + crypto.createHash('sha256').update(String(req.socket?.remoteAddress || '') + '|' + String(req.headers['user-agent'] || '')).digest('hex').slice(0, 24);
+  const prev = db.prepare('SELECT created FROM post_views WHERE post_id=? AND viewer_key=?').get(post.id, key);
+  if (prev && now() - prev.created < VIEW_DEDUPE_MS) return { views: post.views || 0, counted: false };
+  db.prepare('INSERT INTO post_views(post_id,viewer_key,created) VALUES(?,?,?) ON CONFLICT(post_id,viewer_key) DO UPDATE SET created=excluded.created').run(post.id, key, now());
+  db.prepare('UPDATE posts SET views=COALESCE(views,0)+1 WHERE id=?').run(post.id);
+  return { views: (post.views || 0) + 1, counted: true };
+}
 // Shared post in DM: lightweight card info + preview text for thread/list.
 const sharePreview = post => post && post.kind === 'reel' ? '🎥 Reel share kiti' : '📷 Photo share kiti';
 function sharedPost(post, viewer) { if (!post) return null;
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(post.user_id);
   if (!u || !canSee(viewer, u)) return null;
-  return { id: post.id, kind: post.kind, media: post.media, caption: post.caption || '',
+  return { id: post.id, kind: post.kind, media: post.media, caption: post.caption || '', views: post.views || 0,
     user: { username: u.username, name: u.name, avatar: u.avatar, is_online: isOnline(u) } }; }
 function messageRow(m, viewer) { const post = m.post_id ? db.prepare('SELECT * FROM posts WHERE id=?').get(m.post_id) : null;
   return { ...m, post_id: m.post_id || null, post: sharedPost(post, viewer),
@@ -257,6 +273,11 @@ const server = http.createServer(async (req, res) => {
     if (m = p.match(/^\/api\/posts\/(\d+)$/)) { const post = db.prepare('SELECT * FROM posts WHERE id=?').get(+m[1]); if (!post) return send(res, 404, { error: 'post not found' });
       const owner = db.prepare('SELECT * FROM users WHERE id=?').get(post.user_id); if (!canSee(me, owner)) return send(res, 403, { error: 'private account' });
       return send(res, 200, { post: postRow(post, me) }); }
+    if ((m = p.match(/^\/api\/posts\/(\d+)\/view$/)) && req.method === 'POST') { const post = db.prepare('SELECT * FROM posts WHERE id=?').get(+m[1]); if (!post) return send(res, 404, { error: 'post not found' });
+      const owner = db.prepare('SELECT * FROM users WHERE id=?').get(post.user_id); if (!owner || !canSee(me, owner)) return send(res, 403, { error: 'private account' });
+      let sessionId = ''; try { sessionId = (await json(req)).session_id || ''; } catch {}
+      const r = recordView(post, me, sessionId, req);
+      return send(res, 200, { ok: true, id: post.id, views: r.views, counted: r.counted }); }
     if ((m = p.match(/^\/api\/posts\/(\d+)\/comments$/)) && req.method === 'GET') { const post = db.prepare('SELECT * FROM posts WHERE id=?').get(+m[1]); if (!post) return send(res, 404, { error: 'post not found' });
       return send(res, 200, threadedComments(post.id)); }
     // auth required below
@@ -264,11 +285,13 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/admin/stats' && req.method === 'GET') { if (!me.is_owner) return send(res, 403, { error: 'owner only' });
       const users = db.prepare('SELECT * FROM users ORDER BY created DESC, id DESC').all().map(u => ({ id: u.id, username: u.username, name: u.name, avatar: u.avatar, country: u.country, lang: u.lang, privacy: u.privacy, is_owner: !!u.is_owner, joined: u.created || null, is_online: isOnline(u), last_seen: u.last_seen || null,
         posts: db.prepare('SELECT COUNT(*) c FROM posts WHERE user_id=?').get(u.id).c,
+        views: db.prepare('SELECT COALESCE(SUM(views),0) c FROM posts WHERE user_id=?').get(u.id).c,
         followers: db.prepare('SELECT COUNT(*) c FROM follows WHERE following=?').get(u.id).c,
         following: db.prepare('SELECT COUNT(*) c FROM follows WHERE follower=?').get(u.id).c }));
       return send(res, 200, { totalUsers: users.length, onlineUsers: users.filter(u => u.is_online).length,
         totalPosts: db.prepare('SELECT COUNT(*) c FROM posts').get().c,
         totalReels: db.prepare("SELECT COUNT(*) c FROM posts WHERE kind='reel'").get().c,
+        totalViews: db.prepare('SELECT COALESCE(SUM(views),0) c FROM posts').get().c,
         users }); }
     if ((m = p.match(/^\/api\/stories\/(\d+)\/seen$/)) && req.method === 'POST') { const story = db.prepare('SELECT * FROM stories WHERE id=?').get(+m[1]);
       if (!story) return send(res, 404, { error: 'story not found' });
