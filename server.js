@@ -120,6 +120,15 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { users: rows.map(pub) }); }
     // auth required below
     if (!me) return send(res, 401, { error: 'login first' });
+    if (p === '/api/admin/stats' && req.method === 'GET') { if (!me.is_owner) return send(res, 403, { error: 'owner only' });
+      const users = db.prepare('SELECT * FROM users ORDER BY created DESC, id DESC').all().map(u => ({ id: u.id, username: u.username, name: u.name, avatar: u.avatar, country: u.country, lang: u.lang, privacy: u.privacy, is_owner: !!u.is_owner, joined: u.created || null,
+        posts: db.prepare('SELECT COUNT(*) c FROM posts WHERE user_id=?').get(u.id).c,
+        followers: db.prepare('SELECT COUNT(*) c FROM follows WHERE following=?').get(u.id).c,
+        following: db.prepare('SELECT COUNT(*) c FROM follows WHERE follower=?').get(u.id).c }));
+      return send(res, 200, { totalUsers: users.length,
+        totalPosts: db.prepare('SELECT COUNT(*) c FROM posts').get().c,
+        totalReels: db.prepare("SELECT COUNT(*) c FROM posts WHERE kind='reel'").get().c,
+        users }); }
     if (p === '/api/profile' && req.method === 'PUT') { const { name, bio, country, lang, privacy } = await json(req);
       db.prepare('UPDATE users SET name=?,bio=?,country=?,lang=?,privacy=? WHERE id=?').run(name ?? me.name, bio ?? me.bio, country ?? me.country, lang ?? me.lang, privacy === 'private' ? 'private' : 'public', me.id);
       return send(res, 200, { user: pub(db.prepare('SELECT * FROM users WHERE id=?').get(me.id)) }); }
