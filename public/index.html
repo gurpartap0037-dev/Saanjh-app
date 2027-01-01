@@ -67,15 +67,29 @@ let lang=localStorage.lang||'en', me=null, view='feed', viewArg=null, profileUse
 const MUSIC=[['bhangra-beat','Nachda Punjab','Bhangra','Saanjh Beats'],['dhol-dhamaka','Dhol Dhamaka','Bhangra','Dhol House'],['tumbi-tune','Tumbi Wali Gal','Bhangra','Tumbi Works'],['bhangra-night','Raat Bhangra','Bhangra','Saanjh Beats'],['punjabi-party','Party Punjab Di','Party','Punjab Studio'],['party-bass','Bass Vajda','Party','Saanjh Music'],['romantic-slow','Dil Di Gal','Romantic','Punjab Waves'],['romantic-rain','Meenh Te Tu','Romantic','Saanjh Music'],['comedy-fun','Hass Hass Ke','Comedy','Saanjh Comedy'],['comedy-bounce','Full Masti','Comedy','Saanjh Comedy'],['sad-dil','Tutya Dil','Sad','Punjab Waves'],['sad-piano','Yaadan','Sad','Saanjh Piano'],['dhol-wedding','Viah Wala Dhol','Wedding','Dhol House'],['shagun-celebration','Shagun Di Raat','Wedding','Punjab Studio'],['travel-road','Safar Punjab Da','Travel','Punjab Waves'],['boss-attitude','Boss Entry','Attitude','Saanjh Beats'],['shanti-calm','Shanti Subah','Calm','Saanjh Calm'],['birthday-party','Janamdin Mubarak','Birthday','Punjab Studio']];
 const MUSIC_CATS=['All','Bhangra','Romantic','Party','Comedy','Sad','Wedding','Travel','Attitude','Calm','Birthday'];
 const musicName=id=>{const m=MUSIC.find(x=>x[0]===id);return m?m[1]+' • '+m[3]:''};
-let chosenMusic='', previewAudio=null, previewId='', musicCat='All', navDepth=0;
+const isCustomMusic=p=>!!(p&&p.music&&p.music.startsWith('/uploads/'));
+const musicSrc=p=>!p||!p.music?'':(isCustomMusic(p)?p.music:'/music/'+p.music+'.mp3');
+const cleanSongName=n=>String(n||'').split(/[\\/]/).pop().replace(/\.(mp3|m4a|ogg|wav)$/i,'').replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim().slice(0,60)||'Apna song';
+const musicLabel=p=>isCustomMusic(p)?(p.music_name||cleanSongName(p.music)):musicName(p.music);
+let chosenMusic='', previewAudio=null, previewId='', musicCat='All', navDepth=0, customSong=null;
 const t=k=>(I[lang]||I.en)[k]||k, $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toast(msg){const d=document.createElement('div');d.className='toast';d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
 function stopMusic(){document.querySelectorAll('audio').forEach(a=>a.pause());if(previewAudio)previewAudio.pause();previewId='';document.querySelectorAll('.playbtn').forEach(b=>b.textContent='▶')}
-function pickMusic(id){chosenMusic=id;document.querySelectorAll('.musicrow').forEach(r=>r.classList.toggle('sel',r.dataset.music===id));
- const sel=$('#musicSel');if(sel)sel.textContent=id?'Selected: 🎵 '+musicName(id):'No music selected';
+function clearCustomSong(){if(customSong){URL.revokeObjectURL(customSong.url);customSong=null}const box=$('#customSong');if(box)box.innerHTML='';const inp=$('#songfile');if(inp)inp.value=''}
+function pickMusic(id){if(id!=='custom')clearCustomSong();chosenMusic=id;document.querySelectorAll('.musicrow').forEach(r=>r.classList.toggle('sel',r.dataset.music===id));
+ const sel=$('#musicSel');if(sel)sel.textContent=id==='custom'&&customSong?'Selected: 🎵 '+customSong.name:id?'Selected: 🎵 '+musicName(id):'No music selected';
  if(previewAudio)previewAudio.pause();previewId=id;
  document.querySelectorAll('.playbtn').forEach(b=>b.textContent=b.dataset.play===id?'⏸':'▶');
- if(id){previewAudio=new Audio('/music/'+id+'.mp3');previewAudio.loop=true;previewAudio.play().catch(()=>{})}}
+ if(id==='custom'&&customSong){previewAudio=new Audio(customSong.url);previewAudio.loop=true;previewAudio.play().catch(()=>{})}
+ else if(id){previewAudio=new Audio('/music/'+id+'.mp3');previewAudio.loop=true;previewAudio.play().catch(()=>{})}}
+function pickCustomSong(input){const f=input.files[0];if(!f)return;
+ const ext=(f.name.split('.').pop()||'').toLowerCase();
+ if(!['mp3','m4a','ogg','wav'].includes(ext)||(f.type&&!f.type.startsWith('audio/'))){toast('Song mp3/m4a/ogg/wav hona chahida hai');input.value='';return}
+ if(f.size>15e6){toast('Song 15MB to vadda hai');input.value='';return}
+ clearCustomSong();customSong={file:f,url:URL.createObjectURL(f),name:cleanSongName(f.name)};
+ const box=$('#customSong');if(box)box.innerHTML=`<div class="musicrow sel" data-music="custom"><div class="musictitle"><b>🎵 ${esc(customSong.name)}</b><small>Apna song · ${(f.size/1048576).toFixed(1)} MB</small></div><span class="playbtn" data-play="custom" onclick="togglePreview(event,'custom')">⏸</span><span class="playbtn" onclick="removeCustomSong()" title="Remove">✕</span></div>`;
+ pickMusic('custom')}
+function removeCustomSong(){if(previewAudio)previewAudio.pause();previewId='';clearCustomSong();pickMusic('')}
 function togglePreview(ev,id){ev.stopPropagation();
  if(previewId===id&&previewAudio&&!previewAudio.paused){previewAudio.pause();document.querySelectorAll('.playbtn').forEach(b=>b.textContent='▶')}
  else pickMusic(id)}
@@ -92,7 +106,7 @@ function mediaHtml(p,full=false){const inner=p.kind==='reel'
  ?`<video src="${p.media}#t=0.1" preload="metadata"${poster(p)} playsinline loop muted></video><span class="soundbtn" onclick="event.stopPropagation();toggleSound(this)">🔇</span>`
  :`<img class="media" src="${p.media}">`;
  return `<div class="mediawrap" onclick="tapMedia(event,${p.id},${full?1:0})"><div class="bigheart">❤️</div>${inner}</div>`}
-function musicHtml(p){return p.music?`<audio src="/music/${p.music}.mp3" loop preload="none"></audio><div class="caption muted">🎵 ${musicName(p.music)}</div>`:''}
+function musicHtml(p){return p.music?`<audio src="${musicSrc(p)}" loop preload="none"></audio><div class="caption muted">🎵 ${esc(musicLabel(p))}</div>`:''}
 function toggleSound(btn){const box=btn.closest('.post,.reel')||btn.closest('.mediawrap');const v=box.querySelector('video');if(!v)return;
  const a=box.querySelector('audio');v.muted=!v.muted;btn.textContent=v.muted?'🔇':'🔊';
  if(!v.muted){if(a)a.pause();v.play().catch(()=>{})}else if(a&&!v.paused)a.play().catch(()=>{})}
@@ -157,7 +171,8 @@ function openStory(userId){const items=feedStories.filter(s=>s.user_id===userId)
   $('#overlay').innerHTML=`<div class="modal"><span class="x" onclick="closeOverlay()">✕</span><div class="storyview">
    <div class="sbar"><i id="sprog"></i></div>
    <div class="shead">${avatar({username:s.username,avatar:s.avatar})}<b onclick="closeOverlay();go('user','${s.username}')">${esc(s.username)}</b></div>
-   ${isVid?`<video src="${s.media}" autoplay playsinline></video>`:`<img src="${s.media}">`}
+   ${isVid?`<video src="${s.media}" autoplay playsinline ${s.music?'muted':''}></video>`:`<img src="${s.media}">`}
+   ${s.music?`<audio src="${musicSrc(s)}" autoplay loop></audio><div style="position:absolute;left:14px;right:14px;bottom:26px;z-index:2;text-shadow:0 1px 4px #000">🎵 ${esc(musicLabel(s))}</div>`:''}
    <div style="position:absolute;inset:0;display:flex"><div style="flex:1" onclick="prevStory()"></div><div style="flex:1" onclick="nextStory()"></div></div>
   </div></div>`;
   const bar=$('#sprog');let w=0;clearInterval(window._storyTimer);
@@ -200,8 +215,8 @@ async function addComment(id,inline){const inp=$(`#ci${id}`);const text=inp.valu
 async function reels(){const d=await api('/api/reels');
  $('#app').innerHTML=d.posts.length?`<div class="reelwrap">${d.posts.map(p=>`<div class="reel">
   <div class="mediawrap" style="height:100%" onclick="tapMedia(event,${p.id},1)"><div class="bigheart">❤️</div><video src="${p.media}" loop playsinline ${p.music?'muted':''} preload="metadata"${poster(p)} style="height:100%"></video><span class="soundbtn" style="bottom:96px" onclick="event.stopPropagation();toggleSound(this)">${p.music?'🔇':'🔇'}</span></div>
-  ${p.music?`<audio src="/music/${p.music}.mp3" loop preload="none"></audio>`:''}
-  <div class="info"><b onclick="go('user','${p.user.username}')" style="cursor:pointer">@${esc(p.user.username)}</b><br>${esc(p.caption)}${p.music?'<br>🎵 '+musicName(p.music):''}</div>
+  ${p.music?`<audio src="${musicSrc(p)}" loop preload="none"></audio>`:''}
+  <div class="info"><b onclick="go('user','${p.user.username}')" style="cursor:pointer">@${esc(p.user.username)}</b><br>${esc(p.caption)}${p.music?'<br>🎵 '+esc(musicLabel(p)):''}</div>
   <div class="rail"><div><span data-like data-liked="${p.liked?1:0}" onclick="likePost(${p.id},this)">${p.liked?'❤️':'♡'}</span><small data-reellikecount="${p.id}">${p.likes}</small></div>
   <div><span onclick="openComments(${p.id})">💬</span><small>${p.comments}</small></div>
   <div><span onclick="sharePost(${p.id})">✈</span><small>Share</small></div>
@@ -220,13 +235,17 @@ async function followExplore(u,btn){if(!me)return auth('login');btn.disabled=tru
  try{const d=await api(`/api/users/${u}/follow`,{method:'POST'});
   btn.textContent=d.following?'Following':d.requested?'Requested':t('follow');btn.className=d.following?'':'primary'}catch(e){toast(e.message)}
  btn.disabled=false}
-function create(){if(!me)return auth('login');chosenMusic='';musicCat='All';previewId='';
+function create(){if(!me)return auth('login');chosenMusic='';musicCat='All';previewId='';clearCustomSong();
  $('#app').innerHTML=backBar('Create')+`<div class="card">
  <select id="kind"><option value="post">Photo / Reel post</option><option value="story">Story</option></select>
  <input id="file" type="file" accept="image/*,video/*" onchange="previewFile(this)">
  <div id="prev"></div>
  <textarea id="cap" placeholder="${t('caption')}"></textarea>
  <h3>🎵 Music lao</h3>
+ <button style="width:100%;padding:13px" onclick="document.querySelector('#songfile').click()">📁 Apna song lao</button>
+ <input id="songfile" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" hidden onchange="pickCustomSong(this)">
+ <div id="customSong"></div>
+ <p class="muted" style="font-size:13px;margin:4px 0">Phone cho apna song (mp3/m4a/ogg/wav, max 15MB) ja thalle list cho choose karo</p>
  <input id="musicq" placeholder="🔍 Song ja singer labho… (search)" oninput="filterMusic()">
  <div class="chips">${MUSIC_CATS.map(c=>`<span class="chip${c==='All'?' on':''}" data-cat="${c}" onclick="setMusicCat('${c}')">${c}</span>`).join('')}</div>
  <div id="musicSel" class="muted" style="margin:2px 0 6px">No music selected</div>
@@ -240,7 +259,9 @@ function previewFile(input){const f=input.files[0];if(!f)return;const url=URL.cr
 function doCreate(){const f=$('#file').files[0];if(!f)return $('#e').textContent='Photo/video choose karo';
  stopMusic();const btn=$('#postbtn');btn.disabled=true;btn.textContent='Upload ho riha…';
  const prog=$('#prog'),fill=$('#progf');prog.style.display='block';
- const fd=new FormData();fd.append('file',f);fd.append('caption',$('#cap').value);fd.append('kind',$('#kind').value);fd.append('music',chosenMusic);
+ const fd=new FormData();fd.append('file',f);fd.append('caption',$('#cap').value);fd.append('kind',$('#kind').value);
+ fd.append('music',chosenMusic==='custom'?'':chosenMusic);
+ if(chosenMusic==='custom'&&customSong){fd.append('audio',customSong.file,customSong.file.name);fd.append('music_name',customSong.name)}
  const xhr=new XMLHttpRequest();xhr.open('POST','/api/posts');
  if(localStorage.token)xhr.setRequestHeader('Authorization','Bearer '+localStorage.token);
  xhr.upload.onprogress=e=>{if(e.lengthComputable)fill.style.width=Math.round(e.loaded/e.total*100)+'%'};
