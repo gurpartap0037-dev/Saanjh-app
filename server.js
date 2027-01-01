@@ -190,9 +190,9 @@ const ONLINE_HOSTS = /(^|\.)(ccmixter\.org|jamendo\.com|soundfreely\.com)$/i;
 function validOnlineMusic(u) { try { const x = new URL(String(u || ''));
   return x.protocol === 'https:' && ONLINE_HOSTS.test(x.hostname) && /\.(mp3|m4a|ogg|wav)(\?|$)/i.test(x.pathname + x.search) && String(u).length < 600 ? x.href : ''; } catch { return ''; } }
 const cleanMusicName = n => String(n || '').replace(/[\u0000-\u001f<>"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 140);
-const MIME = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.png':'image/png', '.jpg':'image/jpeg', '.mp4':'video/mp4', '.webm':'video/webm', '.json':'application/json', '.svg':'image/svg+xml', '.mp3':'audio/mpeg', '.m4a':'audio/mp4', '.ogg':'audio/ogg', '.wav':'audio/wav', '.jpeg':'image/jpeg', '.webp':'image/webp', '.gif':'image/gif', '.mov':'video/quicktime' };
+const MIME = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.png':'image/png', '.jpg':'image/jpeg', '.mp4':'video/mp4', '.webm':'video/webm', '.json':'application/json', '.svg':'image/svg+xml', '.mp3':'audio/mpeg', '.m4a':'audio/mp4', '.ogg':'audio/ogg', '.wav':'audio/wav', '.jpeg':'image/jpeg', '.webp':'image/webp', '.gif':'image/gif', '.mov':'video/quicktime', '.webmanifest':'application/manifest+json' };
 function serveFile(res, file) { if (!fs.existsSync(file)) { res.writeHead(404); return res.end('not found'); }
-  const st = fs.statSync(file); res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Content-Length': st.size, 'Accept-Ranges': 'bytes', 'Cache-Control': path.extname(file)==='.html'?'no-store':'public, max-age=86400' }); fs.createReadStream(file).pipe(res); }
+  const st = fs.statSync(file); res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Content-Length': st.size, 'Accept-Ranges': 'bytes', 'Cache-Control': ['.html','.webmanifest'].includes(path.extname(file))||path.basename(file)==='sw.js'?'no-store':'public, max-age=86400' }); fs.createReadStream(file).pipe(res); }
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x'); const p = url.pathname; const me = authUser(req);
@@ -201,6 +201,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (p === '/' || p === '/index.html') return serveFile(res, path.join(PUB, 'index.html'));
     if (p === '/logo.png') return serveFile(res, path.join(PUB, 'logo.png'));
+    if (['/manifest.webmanifest','/sw.js','/icon-192.png','/icon-512.png'].includes(p)) return serveFile(res, path.join(PUB, path.basename(p)));
     if (p.startsWith('/music/')) { const name = path.basename(p); if (!MUSIC.includes(name.replace('.mp3',''))) { res.writeHead(404); return res.end('not found'); } return serveFile(res, path.join(PUB, 'music', name)); }
     if (p.startsWith('/uploads/')) { const f = path.join(UP, path.basename(p)); // range support for video
       if (req.headers.range && fs.existsSync(f)) { const st = fs.statSync(f); const [a, b] = req.headers.range.replace('bytes=', '').split('-'); const start = +a || 0, end = b ? +b : st.size - 1;
