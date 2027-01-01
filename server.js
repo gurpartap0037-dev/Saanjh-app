@@ -264,8 +264,11 @@ const server = http.createServer(async (req, res) => {
       db.prepare('DELETE FROM follow_requests WHERE follower=? AND following=?').run(fid, me.id);
       if (m[2] === 'approve') { db.prepare('INSERT OR IGNORE INTO follows VALUES(?,?)').run(fid, me.id); notify(fid, me.id, 'follow_approved', me.id, me.username + ' approved your follow request'); }
       return send(res, 200, { ok: true }); }
+    if (p === '/api/notifications/count') { const row = db.prepare('SELECT COUNT(*) c FROM notifications WHERE user_id=? AND seen=0').get(me.id);
+      return send(res, 200, { unread: row.c }); }
     if (p === '/api/notifications') { const rows = db.prepare('SELECT n.*,u.username,u.avatar FROM notifications n LEFT JOIN users u ON u.id=n.actor_id WHERE n.user_id=? ORDER BY n.created DESC LIMIT 100').all(me.id);
-      db.prepare('UPDATE notifications SET seen=1 WHERE user_id=?').run(me.id); return send(res, 200, { notifications: rows }); }
+      const unread = rows.filter(n => !n.seen).length;
+      db.prepare('UPDATE notifications SET seen=1 WHERE user_id=?').run(me.id); return send(res, 200, { notifications: rows, unread }); }
     if (p === '/api/messages' && req.method === 'GET') { const rows = db.prepare(`SELECT u.id,u.username,u.avatar,u.name, (SELECT text FROM messages WHERE (from_id=u.id AND to_id=?) OR (from_id=? AND to_id=u.id) ORDER BY created DESC LIMIT 1) last
       FROM users u WHERE u.id IN (SELECT from_id FROM messages WHERE to_id=? UNION SELECT to_id FROM messages WHERE from_id=?)`).all(me.id, me.id, me.id, me.id);
       return send(res, 200, { conversations: rows }); }
