@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Saanjh</title><link rel="icon" href="/logo.png"><link rel="manifest" href='data:application/manifest+json,{"name":"Saanjh","short_name":"Saanjh","display":"standalone","background_color":"%23000","theme_color":"%23000","icons":[{"src":"/logo.png","sizes":"512x512","type":"image/png"}]}'>
-<style>*{box-sizing:border-box}body{margin:0;background:#000;color:#fff;font-family:system-ui,-apple-system,sans-serif;padding-bottom:92px;-webkit-tap-highlight-color:transparent}
+<style>*{box-sizing:border-box}body{margin:0;background:#000;color:#fff;font-family:system-ui,-apple-system,sans-serif;padding-bottom:calc(104px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
 header{position:sticky;top:0;background:#000;z-index:20;display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #222}
 header img{width:34px;height:34px;border-radius:9px;cursor:pointer}header b{font-size:24px;font-style:italic;color:#f5c542;cursor:pointer}header .sp{flex:1}
 .hicon{font-size:22px;cursor:pointer;padding:4px;position:relative}
@@ -48,10 +48,40 @@ nav span{cursor:pointer;padding:2px 12px;border-radius:10px;opacity:.55}nav span
 .rail div{text-align:center;font-size:29px;cursor:pointer;text-shadow:0 1px 5px #000}.rail small{display:block;font-size:12px}
 .auth{max-width:420px;margin:auto;padding:28px 20px;text-align:center}.auth img.logo{width:110px;height:110px;border-radius:26px}
 .card{padding:14px}.row{display:flex;align-items:center;gap:12px;padding:10px 14px;cursor:pointer}.row .grow{flex:1;min-width:0}.muted{color:#aaa}.err{color:#ff6b6b}
-.musicrow{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #333;border-radius:12px;margin:6px 0;cursor:pointer}.musicrow.sel{border-color:#f5c542;background:#2a2110}.musicrow b{flex:1;font-size:15px}
-.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}.chip{flex:0 0 auto;padding:7px 14px;border:1px solid #444;border-radius:20px;cursor:pointer;font-size:14px}.chip.on{background:#f5c542;color:#000;border-color:#f5c542;font-weight:700}
-.musiclist{max-height:330px;overflow-y:auto;padding-right:2px}.playbtn{width:36px;height:36px;flex:0 0 36px;display:flex;align-items:center;justify-content:center;border:1px solid #555;border-radius:50%;font-size:13px;background:#1a1a1a}
-.musictitle{flex:1;min-width:0}.musictitle b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.musictitle small{display:block;color:#aaa;font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.createcard{max-width:640px;margin:0 auto;padding:14px 14px calc(128px + env(safe-area-inset-bottom))}
+.createcard textarea{min-height:74px;resize:vertical}
+.musicbox{margin:18px 0 4px;border:1px solid #262626;border-radius:18px;background:#0d0d0d;overflow:hidden}
+.musichead{display:flex;align-items:center;gap:10px;padding:14px 14px 10px}
+.musichead h3{margin:0;font-size:17px;flex:1}.musichead small{color:#999;font-size:12.5px}
+.musictabs{display:flex;gap:4px;margin:0 14px;padding:4px;background:#1c1c1c;border-radius:12px}
+.musictab{flex:1;padding:9px 6px;border-radius:9px;background:transparent;color:#bbb;font-size:14px;font-weight:600}
+.musictab.on{background:#f5c542;color:#000}
+.musicsearch{display:flex;gap:8px;margin:12px 14px 2px}
+.musicsearch input{margin:0;flex:1;min-width:0;border-radius:12px;background:#1c1c1c}
+.musicsearch button{display:none;flex:none;border-radius:12px;padding:0 16px}
+.musicbox.online .musicsearch button{display:block}
+.musicselected{display:none;align-items:center;gap:9px;margin:10px 14px 2px;padding:10px 12px;border:1px solid rgba(245,197,66,.55);background:#241c0c;border-radius:12px;font-size:14px}
+.musicselected.on{display:flex}.musicselected span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.musicselected button{flex:none;width:30px;height:30px;padding:0;border-radius:50%;background:#333}
+.apnasong{display:flex;align-items:center;gap:12px;width:calc(100% - 28px);margin:12px 14px 4px;padding:11px 12px;text-align:left;background:#1a1a1a;border:1px solid #2c2c2c;border-radius:14px}
+.apnasong .folder{width:42px;height:42px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:11px;background:linear-gradient(135deg,#f5c542,#e1306c);font-size:20px}
+.apnasong b{display:block;font-size:15px}.apnasong small{display:block;color:#999;font-size:12.5px;margin-top:2px}.apnasong .chev{margin-left:auto;color:#888;font-size:22px}
+#customSong{margin:0 14px}
+.musicpanel{padding:4px 6px 8px}
+.musicrow{display:flex;align-items:center;gap:11px;padding:8px;border-radius:13px;cursor:pointer}
+.musicrow:active{background:#1d1d1d}.musicrow.sel{background:#2a2110;box-shadow:inset 0 0 0 1px rgba(245,197,66,.65)}
+.songcover{width:44px;height:44px;flex:none;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:19px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.45)}
+.musicrow .check{display:none;color:#f5c542;font-weight:800;font-size:17px}.musicrow.sel .check{display:block}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 14px 4px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}.chip{flex:0 0 auto;padding:7px 14px;border:1px solid #3a3a3a;border-radius:20px;cursor:pointer;font-size:13.5px;color:#ddd;background:#151515}.chip.on{background:#f5c542;color:#000;border-color:#f5c542;font-weight:700}
+.musiclist{max-height:342px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.playbtn{width:36px;height:36px;flex:0 0 36px;display:flex;align-items:center;justify-content:center;border:1px solid #444;border-radius:50%;font-size:12px;background:#1a1a1a;color:#fff;padding:0}
+.musicrow.sel .playbtn{border-color:#f5c542;color:#f5c542}
+.musictitle{flex:1;min-width:0}.musictitle b{display:block;font-size:15px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.musictitle small{display:block;color:#999;font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.songmeta{flex:none;color:#888;font-size:12px;text-align:right}
+.musicnote{color:#888;font-size:12px;line-height:1.4;margin:2px 14px 12px}
+.musicempty{color:#999;text-align:center;padding:22px 14px;font-size:14px}
+.postbar{position:sticky;bottom:calc(82px + env(safe-area-inset-bottom));z-index:12;margin-top:16px;padding:10px 0 2px;background:linear-gradient(transparent,#000 28%)}
+.postbar button{width:100%;padding:14px;border-radius:13px;font-size:16px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.55)}
 .msg{max-width:75%;padding:10px 14px;border-radius:18px;margin:6px 14px;background:#262626;width:fit-content}.msg.me{background:#0095f6;margin-left:auto}
 .msg.shared{padding:8px;background:#1c1c1c;border:1px solid #333}.msg.shared.me{background:#1c1c1c}
 .sharecard{width:230px;max-width:68vw;cursor:pointer}.sharecard img,.sharecard video{width:100%;height:230px;object-fit:cover;border-radius:12px;display:block;background:#111}
@@ -146,49 +176,63 @@ const onlineSrc=u=>'/api/song-stream?u='+encodeURIComponent(u);
 const musicSrc=p=>!p||!p.music?'':(p.music.startsWith('https://')?onlineSrc(p.music):isCustomMusic(p)?p.music:'/music/'+p.music+'.mp3');
 const cleanSongName=n=>String(n||'').split(/[\\/]/).pop().replace(/\.(mp3|m4a|ogg|wav)$/i,'').replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim().slice(0,60)||'Apna song';
 const musicLabel=p=>isCustomMusic(p)?(p.music_name||cleanSongName(p.music)):musicName(p.music);
-let chosenMusic='', previewAudio=null, previewId='', musicCat='All', navDepth=0, customSong=null, onlineSongs=[], onlineSong=null, onlineSeq=0;
+let chosenMusic='', previewAudio=null, previewId='', musicCat='All', musicSource='local', onlineLoaded=false, navDepth=0, customSong=null, onlineSongs=[], onlineSong=null, onlineSeq=0;
 const t=k=>(I[lang]||I.en)[k]||k, $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toast(msg){const d=document.createElement('div');d.className='toast';d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
-function stopMusic(){document.querySelectorAll('audio').forEach(a=>a.pause());if(previewAudio)previewAudio.pause();previewId='';document.querySelectorAll('.playbtn').forEach(b=>b.textContent='▶')}
+function stopMusic(){document.querySelectorAll('audio').forEach(a=>a.pause());if(previewAudio)previewAudio.pause();previewId='';document.querySelectorAll('.playbtn[data-play]').forEach(b=>b.textContent='▶')}
 function clearCustomSong(){if(customSong){URL.revokeObjectURL(customSong.url);customSong=null}const box=$('#customSong');if(box)box.innerHTML='';const inp=$('#songfile');if(inp)inp.value=''}
+function setMusicSelected(label){const sel=$('#musicSel');if(!sel)return;sel.classList.toggle('on',!!label);
+ sel.innerHTML=label?`<span>🎵 <b>${esc(label)}</b></span><button type="button" title="Music hatao" onclick="pickMusic('')">✕</button>`:''}
+function songCover(seed,icon){const palettes=[['#f5c542','#e1306c'],['#6228d7','#0095f6'],['#00a86b','#f5c542'],['#e1306c','#6228d7'],['#0095f6','#00c6a7'],['#ff7a18','#e1306c']];
+ let n=0;for(const c of String(seed||''))n+=c.charCodeAt(0);const g=palettes[n%palettes.length];
+ return `<span class="songcover" style="background:linear-gradient(135deg,${g[0]},${g[1]})">${icon||'🎵'}</span>`}
+const CAT_ICON={Bhangra:'🥁',Party:'🎉',Romantic:'❤️',Comedy:'😂',Sad:'💔',Wedding:'💍',Travel:'🚗',Attitude:'👑',Calm:'🌿',Birthday:'🎂'};
+function setMusicSource(src){musicSource=src;const box=$('#musicBox');if(box)box.classList.toggle('online',src==='online');
+ document.querySelectorAll('.musictab').forEach(b=>b.classList.toggle('on',b.dataset.source===src));
+ const local=$('#localMusicPanel'),online=$('#onlineMusicPanel');if(local)local.style.display=src==='local'?'':'none';if(online)online.style.display=src==='online'?'':'none';
+ const q=$('#musicq');if(q)q.placeholder=src==='online'?'Song ja singer labho…':'Saanjh song ja singer labho…';
+ if(src==='online'&&!onlineLoaded){onlineLoaded=true;searchOnline('')}}
+function musicSearchInput(){if(musicSource==='local')filterMusic()}
+function musicSearchGo(){if(musicSource==='online')searchOnline($('#musicq')?.value||'');else filterMusic()}
+function onlineChip(q){const input=$('#musicq');if(input)input.value=q;document.querySelectorAll('#onlineChips .chip').forEach(c=>c.classList.toggle('on',c.dataset.q===q));searchOnline(q)}
 function pickMusic(id){if(id!=='custom')clearCustomSong();if(id!=='online')onlineSong=null;chosenMusic=id;document.querySelectorAll('.musicrow').forEach(r=>r.classList.toggle('sel',r.dataset.music===id));
- const sel=$('#musicSel');if(sel)sel.textContent=id==='custom'&&customSong?'Selected: 🎵 '+customSong.name:id==='online'&&onlineSong?'Selected: 🎵 '+onlineSong.title+' • '+onlineSong.artist:id?'Selected: 🎵 '+musicName(id):'No music selected';
+ setMusicSelected(id==='custom'&&customSong?customSong.name:id==='online'&&onlineSong?onlineSong.title+' • '+onlineSong.artist:id?musicName(id):'');
  if(previewAudio)previewAudio.pause();previewId=id;
- document.querySelectorAll('.playbtn').forEach(b=>b.textContent=b.dataset.play===id?'⏸':'▶');
+ document.querySelectorAll('.playbtn[data-play]').forEach(b=>b.textContent=b.dataset.play===id?'⏸':'▶');
  if(id==='custom'&&customSong){previewAudio=new Audio(customSong.url);previewAudio.loop=true;previewAudio.play().catch(()=>{})}
  else if(id==='online'&&onlineSong){previewAudio=new Audio(onlineSrc(onlineSong.stream));previewAudio.loop=true;previewAudio.play().catch(()=>toast('Song play nahi ho riha, hor try karo'))}
  else if(id){previewAudio=new Audio('/music/'+id+'.mp3');previewAudio.loop=true;previewAudio.play().catch(()=>{})}}
 function pickOnline(i){onlineSong=onlineSongs[i];if(!onlineSong)return;chosenMusic='online';
  document.querySelectorAll('.musicrow').forEach(r=>r.classList.toggle('sel',r.dataset.music==='online:'+i));
- const sel=$('#musicSel');if(sel)sel.textContent='Selected: 🎵 '+onlineSong.title+' • '+onlineSong.artist;
+ setMusicSelected(onlineSong.title+' • '+onlineSong.artist);
  if(previewAudio)previewAudio.pause();previewId='online:'+i;
- document.querySelectorAll('.playbtn').forEach(b=>b.textContent=b.dataset.play==='online:'+i?'⏸':'▶');
+ document.querySelectorAll('.playbtn[data-play]').forEach(b=>b.textContent=b.dataset.play==='online:'+i?'⏸':'▶');
  previewAudio=new Audio(onlineSrc(onlineSong.stream));previewAudio.loop=true;previewAudio.play().catch(()=>toast('Song play nahi ho riha, hor try karo'))}
 async function searchOnline(q){const box=$('#onlineSongs');if(!box)return;const seq=++onlineSeq;
- box.innerHTML='<p class="muted" style="text-align:center;padding:12px">🌐 Online songs labh rahe haan…</p>';
+ box.innerHTML='<div class="musicempty">Online songs labh rahe haan…</div>';
  try{const d=await api('/api/songs?q='+encodeURIComponent(q||''));if(seq!==onlineSeq||!$('#onlineSongs'))return;
   onlineSongs=d.songs||[];
-  box.innerHTML=onlineSongs.length?onlineSongs.map((x,i)=>`<div class="musicrow" data-music="online:${i}" onclick="pickOnline(${i})"><div class="musictitle"><b>${esc(x.title)}</b><small>${esc(x.artist)} • ${esc(x.source)}${x.duration?' • '+Math.floor(x.duration/60)+':'+String(x.duration%60).padStart(2,'0'):''}</small></div><span class="playbtn" data-play="online:${i}" onclick="event.stopPropagation();toggleOnline(event,${i})">▶</span></div>`).join('')
-   :'<p class="muted" style="text-align:center;padding:12px">Koi online song nahi milya, hor naam try karo</p>'}
- catch(e){if(seq===onlineSeq&&$('#onlineSongs'))box.innerHTML='<p class="muted" style="text-align:center;padding:12px">Online songs set ho rahe ne, thodi der baad try karo</p>'}}
+  box.innerHTML=onlineSongs.length?onlineSongs.map((x,i)=>`<div class="musicrow${chosenMusic==='online'&&onlineSong&&onlineSong.stream===x.stream?' sel':''}" data-music="online:${i}" onclick="pickOnline(${i})">${songCover(x.title+x.artist,'🎤')}<div class="musictitle"><b>${esc(x.title)}</b><small>${esc(x.artist)}</small></div>${x.duration?`<span class="songmeta">${Math.floor(x.duration/60)}:${String(x.duration%60).padStart(2,'0')}</span>`:''}<span class="check">✓</span><button type="button" class="playbtn" data-play="online:${i}" aria-label="Preview" onclick="event.stopPropagation();toggleOnline(event,${i})">▶</button></div>`).join('')
+   :'<div class="musicempty">Koi online song nahi milya.<br>Hor naam try karo.</div>'}
+ catch(e){if(seq===onlineSeq&&$('#onlineSongs'))box.innerHTML='<div class="musicempty">Online songs hun nahi khul rahe.<br>Thodi der baad try karo.</div>'}}
 function toggleOnline(ev,i){ev.stopPropagation();
- if(previewId==='online:'+i&&previewAudio&&!previewAudio.paused){previewAudio.pause();document.querySelectorAll('.playbtn').forEach(b=>b.textContent='▶')}
+ if(previewId==='online:'+i&&previewAudio&&!previewAudio.paused){previewAudio.pause();document.querySelectorAll('.playbtn[data-play]').forEach(b=>b.textContent='▶')}
  else pickOnline(i)}
 function pickCustomSong(input){const f=input.files[0];if(!f)return;
  const ext=(f.name.split('.').pop()||'').toLowerCase();
  if(!['mp3','m4a','ogg','wav'].includes(ext)||(f.type&&!f.type.startsWith('audio/'))){toast('Song mp3/m4a/ogg/wav hona chahida hai');input.value='';return}
  if(f.size>15e6){toast('Song 15MB to vadda hai');input.value='';return}
  clearCustomSong();customSong={file:f,url:URL.createObjectURL(f),name:cleanSongName(f.name)};
- const box=$('#customSong');if(box)box.innerHTML=`<div class="musicrow sel" data-music="custom"><div class="musictitle"><b>🎵 ${esc(customSong.name)}</b><small>Apna song · ${(f.size/1048576).toFixed(1)} MB</small></div><span class="playbtn" data-play="custom" onclick="togglePreview(event,'custom')">⏸</span><span class="playbtn" onclick="removeCustomSong()" title="Remove">✕</span></div>`;
+ const box=$('#customSong');if(box)box.innerHTML=`<div class="musicrow sel" data-music="custom">${songCover(customSong.name,'📁')}<div class="musictitle"><b>${esc(customSong.name)}</b><small>Apna song · ${(f.size/1048576).toFixed(1)} MB</small></div><span class="check">✓</span><button type="button" class="playbtn" data-play="custom" aria-label="Preview" onclick="togglePreview(event,'custom')">⏸</button><button type="button" class="playbtn" onclick="removeCustomSong()" title="Remove">✕</button></div>`;
  pickMusic('custom')}
 function removeCustomSong(){if(previewAudio)previewAudio.pause();previewId='';clearCustomSong();pickMusic('')}
 function togglePreview(ev,id){ev.stopPropagation();
- if(previewId===id&&previewAudio&&!previewAudio.paused){previewAudio.pause();document.querySelectorAll('.playbtn').forEach(b=>b.textContent='▶')}
+ if(previewId===id&&previewAudio&&!previewAudio.paused){previewAudio.pause();document.querySelectorAll('.playbtn[data-play]').forEach(b=>b.textContent='▶')}
  else pickMusic(id)}
 function filterMusic(){const q=($('#musicq')?.value||'').trim().toLowerCase();let shown=0;
- document.querySelectorAll('.musiclist .musicrow').forEach(r=>{const ok=(musicCat==='All'||r.dataset.cat===musicCat)&&(!q||r.dataset.name.includes(q));r.style.display=ok?'':'none';if(ok)shown++});
+ document.querySelectorAll('#localMusicList .musicrow[data-cat]').forEach(r=>{const ok=(musicCat==='All'||r.dataset.cat===musicCat)&&(!q||r.dataset.name.includes(q));r.style.display=ok?'':'none';if(ok)shown++});
  const none=$('#musicNone');if(none)none.style.display=shown?'none':'block'}
-function setMusicCat(cat){musicCat=cat;document.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c.dataset.cat===cat));filterMusic()}
+function setMusicCat(cat){musicCat=cat;document.querySelectorAll('#localChips .chip').forEach(c=>c.classList.toggle('on',c.dataset.cat===cat));filterMusic()}
 async function api(path,opt={}){opt.headers={...(opt.headers||{}),...(localStorage.token?{Authorization:'Bearer '+localStorage.token}:{})};
  if(opt.json){opt.headers['Content-Type']='application/json';opt.body=JSON.stringify(opt.json);delete opt.json}
  let r=await fetch(path,opt);if(r.status===401&&localStorage.token){delete localStorage.token;delete opt.headers.Authorization;r=await fetch(path,opt)}const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'error');return d}
@@ -470,30 +514,42 @@ async function followExplore(u,btn){if(!me)return auth('login');btn.disabled=tru
  try{const d=await api(`/api/users/${u}/follow`,{method:'POST'});
   btn.textContent=d.following?'Following':d.requested?'Requested':t('follow');btn.className=d.following?'':'primary'}catch(e){toast(e.message)}
  btn.disabled=false}
-function create(kind){if(!me)return auth('login');chosenMusic='';musicCat='All';previewId='';onlineSong=null;onlineSongs=[];clearCustomSong();
- $('#app').innerHTML=backBar('Create')+`<div class="card">
+function create(kind){if(!me)return auth('login');chosenMusic='';musicCat='All';musicSource='local';onlineLoaded=false;previewId='';onlineSong=null;onlineSongs=[];clearCustomSong();
+ $('#app').innerHTML=backBar('Create')+`<div class="card createcard">
  <select id="kind"><option value="post"${kind==='story'?'':' selected'}>Photo / Reel post</option><option value="story"${kind==='story'?' selected':''}>Story</option></select>
  <input id="file" type="file" accept="image/*,video/*" onchange="previewFile(this)">
  <div id="prev"></div>
  <textarea id="cap" placeholder="${t('caption')}"></textarea>
- <h3>🎵 Music lao</h3>
- <h4 style="margin:8px 0 4px">🌐 Online songs (asli awaaz wale)</h4>
- <div style="display:flex;gap:8px"><input id="onlineq" placeholder="Song ja singer labho… (Punjabi, Hindi, Love)" style="margin:0;flex:1" onkeydown="if(event.key==='Enter')searchOnline(this.value)"><button class="primary" onclick="searchOnline(document.querySelector('#onlineq').value)">Labho</button></div>
- <div class="chips">${['Punjabi','Hindi','Love','Party','Pop','Sad'].map(c=>`<span class="chip" onclick="document.querySelector('#onlineq').value='${c}';searchOnline('${c}')">${c}</span>`).join('')}</div>
- <div id="onlineSongs" class="musiclist"></div>
- <p class="muted" style="font-size:12px;margin:2px 0">Online song da credit post naal aape lag jayega</p>
- <button style="width:100%;padding:13px" onclick="document.querySelector('#songfile').click()">📁 Apna song lao</button>
- <input id="songfile" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" hidden onchange="pickCustomSong(this)">
- <div id="customSong"></div>
- <p class="muted" style="font-size:13px;margin:4px 0">Phone cho apna song (mp3/m4a/ogg/wav, max 15MB) ja thalle list cho choose karo</p>
- <input id="musicq" placeholder="🔍 Song ja singer labho… (search)" oninput="filterMusic()">
- <div class="chips">${MUSIC_CATS.map(c=>`<span class="chip${c==='All'?' on':''}" data-cat="${c}" onclick="setMusicCat('${c}')">${c}</span>`).join('')}</div>
- <div id="musicSel" class="muted" style="margin:2px 0 6px">No music selected</div>
- <div class="musicrow sel" data-music="" onclick="pickMusic('')"><b>🚫 No music</b></div>
- <div class="musiclist">${MUSIC.map(m=>`<div class="musicrow" data-music="${m[0]}" data-cat="${m[2]}" data-name="${(m[1]+' '+m[3]+' '+m[2]+' '+m[0]).toLowerCase()}" onclick="pickMusic('${m[0]}')"><div class="musictitle"><b>${m[1]}</b><small>${m[3]} • ${m[2]}</small></div><span class="playbtn" data-play="${m[0]}" onclick="togglePreview(event,'${m[0]}')">▶</span></div>`).join('')}
- <p id="musicNone" class="muted" style="display:none;text-align:center;padding:14px">Koi song nahi milya</p></div>
+ <section class="musicbox" id="musicBox">
+  <div class="musichead"><h3>🎵 Music</h3><small>Optional</small></div>
+  <div class="musictabs">
+   <button type="button" class="musictab on" data-source="local" onclick="setMusicSource('local')">Saanjh songs</button>
+   <button type="button" class="musictab" data-source="online" onclick="setMusicSource('online')">🌐 Online</button>
+  </div>
+  <div class="musicsearch">
+   <input id="musicq" placeholder="Saanjh song ja singer labho…" oninput="musicSearchInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();musicSearchGo()}">
+   <button type="button" class="primary" onclick="musicSearchGo()">Labho</button>
+  </div>
+  <div id="musicSel" class="musicselected"></div>
+  <button type="button" class="apnasong" onclick="document.querySelector('#songfile').click()">
+   <span class="folder">📁</span><span><b>Apna song lao</b><small>Phone cho mp3, m4a, ogg ja wav · max 15MB</small></span><span class="chev">›</span>
+  </button>
+  <input id="songfile" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" hidden onchange="pickCustomSong(this)">
+  <div id="customSong"></div>
+  <div id="localMusicPanel" class="musicpanel">
+   <div class="chips" id="localChips" style="padding-left:8px;padding-right:8px">${MUSIC_CATS.map(c=>`<span class="chip${c==='All'?' on':''}" data-cat="${c}" onclick="setMusicCat('${c}')">${c}</span>`).join('')}</div>
+   <div class="musicrow sel" data-music="" onclick="pickMusic('')"><span class="songcover" style="background:#262626">🚫</span><div class="musictitle"><b>No music</b><small>Original awaaz hi chalegi</small></div><span class="check">✓</span></div>
+   <div class="musiclist" id="localMusicList">${MUSIC.map(m=>`<div class="musicrow" data-music="${m[0]}" data-cat="${m[2]}" data-name="${(m[1]+' '+m[3]+' '+m[2]+' '+m[0]).toLowerCase()}" onclick="pickMusic('${m[0]}')">${songCover(m[1]+m[3],CAT_ICON[m[2]]||'🎵')}<div class="musictitle"><b>${m[1]}</b><small>${m[3]}</small></div><span class="songmeta">${m[2]}</span><span class="check">✓</span><button type="button" class="playbtn" data-play="${m[0]}" aria-label="Preview ${m[1]}" onclick="togglePreview(event,'${m[0]}')">▶</button></div>`).join('')}
+   <div id="musicNone" class="musicempty" style="display:none">Koi song nahi milya</div></div>
+  </div>
+  <div id="onlineMusicPanel" class="musicpanel" style="display:none">
+   <div class="chips" id="onlineChips" style="padding-left:8px;padding-right:8px">${['Punjabi','Hindi','Love','Party','Pop','Sad'].map(c=>`<span class="chip" data-q="${c}" onclick="onlineChip('${c}')">${c}</span>`).join('')}</div>
+   <div id="onlineSongs" class="musiclist"></div>
+   <p class="musicnote">Asli awaaz wale online songs. Singer da credit post naal aape lag jayega.</p>
+  </div>
+ </section>
  <div class="prog" id="prog"><i id="progf"></i></div><p class="err" id="e"></p>
- <button class="primary" id="postbtn" style="width:100%" onclick="doCreate()">${t('post')}</button></div>`;searchOnline('')}
+ <div class="postbar"><button type="button" class="primary" id="postbtn" onclick="doCreate()">${t('post')}</button></div></div>`}
 function previewFile(input){const f=input.files[0];if(!f)return;const url=URL.createObjectURL(f);
  $('#prev').innerHTML=f.type.startsWith('video')?`<video src="${url}" controls playsinline style="width:100%;max-height:50vh;border-radius:12px"></video>`:`<img src="${url}" style="width:100%;max-height:50vh;object-fit:cover;border-radius:12px">`}
 function doCreate(){const f=$('#file').files[0];if(!f)return $('#e').textContent='Photo/video choose karo';
