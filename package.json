@@ -1,0 +1,1 @@
+{"description":"Saanjh - standalone social app (own backend)","engines":{"node":">=22"},"name":"saanjh","private":true,"scripts":{"start":"node server.js","test":"node test/e2e.js"},"version":"1.0.0"}

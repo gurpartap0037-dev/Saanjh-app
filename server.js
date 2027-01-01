@@ -1,0 +1,168 @@
+// Saanjh standalone server — zero dependencies (Node 22+ built-ins only)
+// DB: SQLite via node:sqlite (swap DATABASE layer for Postgres when hosted at scale)
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+const { DatabaseSync } = require('node:sqlite');
+const PORT = process.env.PORT || 8080;
+const ROOT = __dirname, PUB = path.join(ROOT, 'public'), UP = path.join(ROOT, 'data', 'uploads');
+fs.mkdirSync(UP, { recursive: true });
+const SECRET = process.env.SESSION_SECRET || (() => { const f = path.join(ROOT, 'data', '.secret'); if (fs.existsSync(f)) return fs.readFileSync(f, 'utf8'); const s = crypto.randomBytes(32).toString('hex'); fs.writeFileSync(f, s, { mode: 0o600 }); return s; })();
+const db = new DatabaseSync(process.env.DB_PATH || path.join(ROOT, 'data', 'saanjh.db'));
+db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
+CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT, pass TEXT, avatar TEXT, bio TEXT DEFAULT '', country TEXT DEFAULT 'Hong Kong', lang TEXT DEFAULT 'en', privacy TEXT DEFAULT 'public', is_owner INTEGER DEFAULT 0, created INTEGER);
+CREATE TABLE IF NOT EXISTS posts(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), kind TEXT, media TEXT, caption TEXT DEFAULT '', created INTEGER);
+CREATE TABLE IF NOT EXISTS stories(id INTEGER PRIMARY KEY, user_id INTEGER, media TEXT, created INTEGER);
+CREATE TABLE IF NOT EXISTS likes(post_id INTEGER, user_id INTEGER, PRIMARY KEY(post_id,user_id));
+CREATE TABLE IF NOT EXISTS saves(post_id INTEGER, user_id INTEGER, PRIMARY KEY(post_id,user_id));
+CREATE TABLE IF NOT EXISTS comments(id INTEGER PRIMARY KEY, post_id INTEGER, user_id INTEGER, text TEXT, created INTEGER);
+CREATE TABLE IF NOT EXISTS follows(follower INTEGER, following INTEGER, PRIMARY KEY(follower,following));
+CREATE TABLE IF NOT EXISTS follow_requests(follower INTEGER, following INTEGER, PRIMARY KEY(follower,following));
+CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, from_id INTEGER, to_id INTEGER, text TEXT, created INTEGER);
+CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY, user_id INTEGER, actor_id INTEGER, type TEXT, ref_id INTEGER, text TEXT, seen INTEGER DEFAULT 0, created INTEGER);`);
+const now = () => Date.now();
+const hash = p => { const s = crypto.randomBytes(16).toString('hex'); return s + ':' + crypto.scryptSync(p, s, 64).toString('hex'); };
+const verify = (p, h) => { if (!h) return false; const [s, x] = h.split(':'); return crypto.timingSafeEqual(Buffer.from(x, 'hex'), crypto.scryptSync(p, s, 64)); };
+const token = u => { const b = Buffer.from(JSON.stringify({ id: u.id, exp: now() + 30 * 864e5 })).toString('base64url'); return b + '.' + crypto.createHmac('sha256', SECRET).update(b).digest('base64url'); };
+const authUser = req => { try { const t = (req.headers.authorization || '').replace('Bearer ', ''); const [b, sig] = t.split('.'); if (crypto.createHmac('sha256', SECRET).update(b).digest('base64url') !== sig) return null; const p = JSON.parse(Buffer.from(b, 'base64url')); if (p.exp < now()) return null; return db.prepare('SELECT * FROM users WHERE id=?').get(p.id) || null; } catch { return null; } };
+const pub = u => u && ({ id: u.id, username: u.username, name: u.name, avatar: u.avatar, bio: u.bio, country: u.country, lang: u.lang, privacy: u.privacy, is_owner: !!u.is_owner,
+  posts: db.prepare('SELECT COUNT(*) c FROM posts WHERE user_id=?').get(u.id).c,
+  followers: db.prepare('SELECT COUNT(*) c FROM follows WHERE following=?').get(u.id).c,
+  following: db.prepare('SELECT COUNT(*) c FROM follows WHERE follower=?').get(u.id).c });
+const notify = (uid, actor, type, ref, text) => { if (uid !== actor) db.prepare('INSERT INTO notifications(user_id,actor_id,type,ref_id,text,created) VALUES(?,?,?,?,?,?)').run(uid, actor, type, ref || null, text, now()); };
+const canSee = (viewer, owner) => owner.privacy !== 'private' || (viewer && (viewer.id === owner.id || db.prepare('SELECT 1 FROM follows WHERE follower=? AND following=?').get(viewer.id, owner.id)));
+function postRow(p, viewer) { const u = db.prepare('SELECT * FROM users WHERE id=?').get(p.user_id); return { ...p, user: pub(u),
+  likes: db.prepare('SELECT COUNT(*) c FROM likes WHERE post_id=?').get(p.id).c,
+  comments: db.prepare('SELECT COUNT(*) c FROM comments WHERE post_id=?').get(p.id).c,
+  liked: viewer ? !!db.prepare('SELECT 1 FROM likes WHERE post_id=? AND user_id=?').get(p.id, viewer.id) : false,
+  saved: viewer ? !!db.prepare('SELECT 1 FROM saves WHERE post_id=? AND user_id=?').get(p.id, viewer.id) : false }; }
+// seed owner + reels (idempotent)
+if (!db.prepare("SELECT id FROM users WHERE username='gurpartapsinghhk'").get())
+  db.prepare("INSERT INTO users(username,name,bio,country,lang,is_owner,created) VALUES('gurpartapsinghhk','Gurpartap Singh HK','Hong Kong 🇭🇰 | Punjab ❤️ Reels • Food • Daily Life','Hong Kong','pa',1,?)").run(now());
+const owner = db.prepare("SELECT * FROM users WHERE username='gurpartapsinghhk'").get();
+const seeds = [['seed-gurdwara.mp4','香港錫克廟 🙏 Hong Kong vich Gurdwara Waheguru ji #HongKong #香港'],['seed-tokwawan.mp4','土瓜灣夜晚 🇭🇰 To Kwa Wan night #香港 #HongKong'],['seed-dog1.mp4','Eh dog ta hero ban gaya 😂 Tuhanu kive lagga? #Comedy'],['seed-dog2.mp4','Badmash dog Part 2 😂 Follow for Part 3 🙏 #Comedy'],['seed-monkey.mp4','Baby monkey stole the banana 😂 Follow for more 🙏 #Comedy']];
+for (const [f, cap] of seeds) if (fs.existsSync(path.join(UP, f)) && !db.prepare('SELECT id FROM posts WHERE media=?').get('/uploads/' + f))
+  db.prepare("INSERT INTO posts(user_id,kind,media,caption,created) VALUES(?,'reel',?,?,?)").run(owner.id, '/uploads/' + f, cap, now());
+
+function send(res, code, obj) { const b = JSON.stringify(obj); res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type,Authorization', 'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS' }); res.end(b); }
+function body(req) { return new Promise((ok, no) => { let d = []; let n = 0; req.on('data', c => { n += c.length; if (n > 60e6) { no(new Error('too large')); req.destroy(); } d.push(c); }); req.on('end', () => ok(Buffer.concat(d))); req.on('error', no); }); }
+async function json(req) { const b = await body(req); return b.length ? JSON.parse(b) : {}; }
+// minimal multipart parser: returns {fields, file:{filename,data,mime}}
+async function multipart(req) { const buf = await body(req); const ct = req.headers['content-type'] || ''; const m = ct.match(/boundary=(.+)$/); if (!m) throw new Error('no boundary');
+  const boundary = Buffer.from('--' + m[1]); const fields = {}; let file = null; let i = buf.indexOf(boundary);
+  while (i >= 0) { let j = buf.indexOf(boundary, i + boundary.length); if (j < 0) break; let part = buf.subarray(i + boundary.length + 2, j - 2); const sep = part.indexOf('\r\n\r\n');
+    if (sep > 0) { const head = part.subarray(0, sep).toString(); const data = part.subarray(sep + 4);
+      const name = (head.match(/name="([^"]+)"/) || [])[1]; const fn = (head.match(/filename="([^"]*)"/) || [])[1];
+      if (fn) file = { filename: fn, data, mime: (head.match(/Content-Type:\s*(.+)/i) || [])[1] || '' }; else if (name) fields[name] = data.toString(); }
+    i = j; }
+  return { fields, file }; }
+function saveFile(file) { const ext = (path.extname(file.filename || '') || (file.mime.includes('video') ? '.mp4' : '.jpg')).toLowerCase().replace(/[^.a-z0-9]/g, '');
+  if (!['.jpg','.jpeg','.png','.webp','.gif','.mp4','.mov','.webm'].includes(ext)) throw new Error('file type not allowed');
+  const name = crypto.randomBytes(10).toString('hex') + ext; fs.writeFileSync(path.join(UP, name), file.data); return '/uploads/' + name; }
+const MIME = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.png':'image/png', '.jpg':'image/jpeg', '.mp4':'video/mp4', '.webm':'video/webm', '.json':'application/json', '.svg':'image/svg+xml' };
+function serveFile(res, file) { if (!fs.existsSync(file)) { res.writeHead(404); return res.end('not found'); }
+  const st = fs.statSync(file); res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Content-Length': st.size, 'Accept-Ranges': 'bytes' }); fs.createReadStream(file).pipe(res); }
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x'); const p = url.pathname; const me = authUser(req);
+  if (req.method === 'OPTIONS') return send(res, 200, {});
+  try {
+    if (p === '/' || p === '/index.html') return serveFile(res, path.join(PUB, 'index.html'));
+    if (p === '/logo.png') return serveFile(res, path.join(PUB, 'logo.png'));
+    if (p.startsWith('/uploads/')) { const f = path.join(UP, path.basename(p)); // range support for video
+      if (req.headers.range && fs.existsSync(f)) { const st = fs.statSync(f); const [a, b] = req.headers.range.replace('bytes=', '').split('-'); const start = +a || 0, end = b ? +b : st.size - 1;
+        res.writeHead(206, { 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1, 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' });
+        return fs.createReadStream(f, { start, end }).pipe(res); }
+      return serveFile(res, f); }
+    if (p === '/api/health') return send(res, 200, { ok: true, app: 'Saanjh', users: db.prepare('SELECT COUNT(*) c FROM users').get().c, posts: db.prepare('SELECT COUNT(*) c FROM posts').get().c });
+    if (p === '/api/signup' && req.method === 'POST') { const { username, name, password, country, lang } = await json(req);
+      if (!/^[a-z0-9._]{3,30}$/i.test(username || '') || !password || password.length < 6) return send(res, 400, { error: 'Username 3+ letters, password 6+ characters' });
+      if (db.prepare('SELECT id FROM users WHERE username=?').get(username.toLowerCase())) return send(res, 409, { error: 'Username already taken' });
+      const r = db.prepare('INSERT INTO users(username,name,pass,country,lang,created) VALUES(?,?,?,?,?,?)').run(username.toLowerCase(), name || username, hash(password), country || 'Hong Kong', lang || 'en', now());
+      const u = db.prepare('SELECT * FROM users WHERE id=?').get(r.lastInsertRowid); return send(res, 200, { token: token(u), user: pub(u) }); }
+    if (p === '/api/login' && req.method === 'POST') { const { username, password } = await json(req);
+      const u = db.prepare('SELECT * FROM users WHERE username=?').get((username || '').toLowerCase());
+      if (!u || !verify(password || '', u.pass)) return send(res, 401, { error: u && !u.pass ? 'Owner account: set password with setup code first' : 'Wrong username or password' });
+      return send(res, 200, { token: token(u), user: pub(u) }); }
+    if (p === '/api/owner-setup' && req.method === 'POST') { const { code, password } = await json(req);
+      if (!process.env.OWNER_SETUP_CODE || code !== process.env.OWNER_SETUP_CODE) return send(res, 403, { error: 'Setup code wrong or not set on server' });
+      if (!password || password.length < 6) return send(res, 400, { error: 'Password 6+ characters' });
+      db.prepare("UPDATE users SET pass=? WHERE username='gurpartapsinghhk'").run(hash(password));
+      const u = db.prepare("SELECT * FROM users WHERE username='gurpartapsinghhk'").get(); return send(res, 200, { token: token(u), user: pub(u) }); }
+    if (p === '/api/me') { if (!me) return send(res, 401, { error: 'login first' }); return send(res, 200, { user: pub(me) }); }
+    if (p === '/api/feed') { const rows = db.prepare('SELECT * FROM posts ORDER BY created DESC LIMIT 100').all()
+      .filter(r => canSee(me, db.prepare('SELECT * FROM users WHERE id=?').get(r.user_id)));
+      const stories = db.prepare('SELECT s.*,u.username,u.avatar FROM stories s JOIN users u ON u.id=s.user_id WHERE s.created>? ORDER BY s.created DESC').all(now() - 864e5);
+      return send(res, 200, { posts: rows.map(r => postRow(r, me)), stories }); }
+    if (p === '/api/reels') { const rows = db.prepare("SELECT * FROM posts WHERE kind='reel' ORDER BY created DESC LIMIT 100").all()
+      .filter(r => canSee(me, db.prepare('SELECT * FROM users WHERE id=?').get(r.user_id))); return send(res, 200, { posts: rows.map(r => postRow(r, me)) }); }
+    if (p === '/api/explore') { const q = '%' + (url.searchParams.get('q') || '') + '%';
+      const users = db.prepare('SELECT * FROM users WHERE username LIKE ? OR name LIKE ? LIMIT 30').all(q, q).map(pub);
+      const posts = db.prepare('SELECT * FROM posts WHERE caption LIKE ? ORDER BY created DESC LIMIT 60').all(q)
+        .filter(r => canSee(me, db.prepare('SELECT * FROM users WHERE id=?').get(r.user_id))).map(r => postRow(r, me));
+      return send(res, 200, { users, posts }); }
+    let m;
+    if (m = p.match(/^\/api\/users\/([\w.]+)$/)) { const u = db.prepare('SELECT * FROM users WHERE username=?').get(m[1].toLowerCase());
+      if (!u) return send(res, 404, { error: 'user not found' });
+      const visible = canSee(me, u);
+      const posts = visible ? db.prepare('SELECT * FROM posts WHERE user_id=? ORDER BY created DESC').all(u.id).map(r => postRow(r, me)) : [];
+      return send(res, 200, { user: pub(u), posts, private: !visible,
+        following: me ? !!db.prepare('SELECT 1 FROM follows WHERE follower=? AND following=?').get(me.id, u.id) : false,
+        requested: me ? !!db.prepare('SELECT 1 FROM follow_requests WHERE follower=? AND following=?').get(me.id, u.id) : false }); }
+    if (m = p.match(/^\/api\/users\/([\w.]+)\/(followers|following)$/)) { const u = db.prepare('SELECT * FROM users WHERE username=?').get(m[1].toLowerCase());
+      if (!u) return send(res, 404, { error: 'user not found' });
+      const rows = m[2] === 'followers' ? db.prepare('SELECT u.* FROM follows f JOIN users u ON u.id=f.follower WHERE f.following=?').all(u.id)
+        : db.prepare('SELECT u.* FROM follows f JOIN users u ON u.id=f.following WHERE f.follower=?').all(u.id);
+      return send(res, 200, { users: rows.map(pub) }); }
+    // auth required below
+    if (!me) return send(res, 401, { error: 'login first' });
+    if (p === '/api/profile' && req.method === 'PUT') { const { name, bio, country, lang, privacy } = await json(req);
+      db.prepare('UPDATE users SET name=?,bio=?,country=?,lang=?,privacy=? WHERE id=?').run(name ?? me.name, bio ?? me.bio, country ?? me.country, lang ?? me.lang, privacy === 'private' ? 'private' : 'public', me.id);
+      return send(res, 200, { user: pub(db.prepare('SELECT * FROM users WHERE id=?').get(me.id)) }); }
+    if (p === '/api/profile/photo' && req.method === 'POST') { const { file } = await multipart(req); if (!file) return send(res, 400, { error: 'photo needed' });
+      const media = saveFile(file); db.prepare('UPDATE users SET avatar=? WHERE id=?').run(media, me.id);
+      return send(res, 200, { user: pub(db.prepare('SELECT * FROM users WHERE id=?').get(me.id)) }); }
+    if (p === '/api/password' && req.method === 'POST') { const { oldPassword, newPassword } = await json(req);
+      if (me.pass && !verify(oldPassword || '', me.pass)) return send(res, 401, { error: 'old password wrong' });
+      if (!newPassword || newPassword.length < 6) return send(res, 400, { error: 'Password 6+ characters' });
+      db.prepare('UPDATE users SET pass=? WHERE id=?').run(hash(newPassword), me.id); return send(res, 200, { ok: true }); }
+    if (p === '/api/posts' && req.method === 'POST') { const { fields, file } = await multipart(req); if (!file) return send(res, 400, { error: 'photo/video needed' });
+      const media = saveFile(file); const kind = fields.kind === 'story' ? 'story' : (file.mime.includes('video') || /\.(mp4|mov|webm)$/i.test(media) ? 'reel' : 'photo');
+      if (kind === 'story') { const r = db.prepare('INSERT INTO stories(user_id,media,created) VALUES(?,?,?)').run(me.id, media, now()); return send(res, 200, { id: r.lastInsertRowid, kind }); }
+      const r = db.prepare('INSERT INTO posts(user_id,kind,media,caption,created) VALUES(?,?,?,?,?)').run(me.id, kind, media, fields.caption || '', now());
+      return send(res, 200, { post: postRow(db.prepare('SELECT * FROM posts WHERE id=?').get(r.lastInsertRowid), me) }); }
+    if (m = p.match(/^\/api\/posts\/(\d+)\/(like|save)$/)) { const post = db.prepare('SELECT * FROM posts WHERE id=?').get(+m[1]); if (!post) return send(res, 404, { error: 'post not found' });
+      const table = m[2] === 'like' ? 'likes' : 'saves';
+      if (db.prepare(`SELECT 1 FROM ${table} WHERE post_id=? AND user_id=?`).get(post.id, me.id)) db.prepare(`DELETE FROM ${table} WHERE post_id=? AND user_id=?`).run(post.id, me.id);
+      else { db.prepare(`INSERT INTO ${table} VALUES(?,?)`).run(post.id, me.id); if (m[2] === 'like') notify(post.user_id, me.id, 'like', post.id, me.username + ' liked your post'); }
+      return send(res, 200, { post: postRow(post, me) }); }
+    if (m = p.match(/^\/api\/posts\/(\d+)\/comments$/)) { const post = db.prepare('SELECT * FROM posts WHERE id=?').get(+m[1]); if (!post) return send(res, 404, { error: 'post not found' });
+      if (req.method === 'GET') return send(res, 200, { comments: db.prepare('SELECT c.*,u.username,u.avatar FROM comments c JOIN users u ON u.id=c.user_id WHERE c.post_id=? ORDER BY c.created').all(post.id) });
+      const { text } = await json(req); if (!text) return send(res, 400, { error: 'comment empty' });
+      const r = db.prepare('INSERT INTO comments(post_id,user_id,text,created) VALUES(?,?,?,?)').run(post.id, me.id, text, now());
+      notify(post.user_id, me.id, 'comment', post.id, me.username + ' commented: ' + text.slice(0, 60));
+      return send(res, 200, { id: r.lastInsertRowid }); }
+    if (m = p.match(/^\/api\/users\/([\w.]+)\/follow$/)) { const u = db.prepare('SELECT * FROM users WHERE username=?').get(m[1].toLowerCase());
+      if (!u || u.id === me.id) return send(res, 400, { error: 'cannot follow' });
+      if (db.prepare('SELECT 1 FROM follows WHERE follower=? AND following=?').get(me.id, u.id)) { db.prepare('DELETE FROM follows WHERE follower=? AND following=?').run(me.id, u.id); return send(res, 200, { following: false }); }
+      if (u.privacy === 'private') { db.prepare('INSERT OR IGNORE INTO follow_requests VALUES(?,?)').run(me.id, u.id); notify(u.id, me.id, 'follow_request', me.id, me.username + ' wants to follow you'); return send(res, 200, { requested: true }); }
+      db.prepare('INSERT OR IGNORE INTO follows VALUES(?,?)').run(me.id, u.id); notify(u.id, me.id, 'follow', me.id, me.username + ' started following you');
+      return send(res, 200, { following: true }); }
+    if (m = p.match(/^\/api\/follow-requests\/(\d+)\/(approve|reject)$/)) { const fid = +m[1];
+      db.prepare('DELETE FROM follow_requests WHERE follower=? AND following=?').run(fid, me.id);
+      if (m[2] === 'approve') { db.prepare('INSERT OR IGNORE INTO follows VALUES(?,?)').run(fid, me.id); notify(fid, me.id, 'follow_approved', me.id, me.username + ' approved your follow request'); }
+      return send(res, 200, { ok: true }); }
+    if (p === '/api/notifications') { const rows = db.prepare('SELECT n.*,u.username,u.avatar FROM notifications n LEFT JOIN users u ON u.id=n.actor_id WHERE n.user_id=? ORDER BY n.created DESC LIMIT 100').all(me.id);
+      db.prepare('UPDATE notifications SET seen=1 WHERE user_id=?').run(me.id); return send(res, 200, { notifications: rows }); }
+    if (p === '/api/messages' && req.method === 'GET') { const rows = db.prepare(`SELECT u.id,u.username,u.avatar,u.name, (SELECT text FROM messages WHERE (from_id=u.id AND to_id=?) OR (from_id=? AND to_id=u.id) ORDER BY created DESC LIMIT 1) last
+      FROM users u WHERE u.id IN (SELECT from_id FROM messages WHERE to_id=? UNION SELECT to_id FROM messages WHERE from_id=?)`).all(me.id, me.id, me.id, me.id);
+      return send(res, 200, { conversations: rows }); }
+    if (m = p.match(/^\/api\/messages\/([\w.]+)$/)) { const u = db.prepare('SELECT * FROM users WHERE username=?').get(m[1].toLowerCase());
+      if (!u) return send(res, 404, { error: 'user not found' });
+      if (req.method === 'GET') return send(res, 200, { user: pub(u), messages: db.prepare('SELECT * FROM messages WHERE (from_id=? AND to_id=?) OR (from_id=? AND to_id=?) ORDER BY created').all(me.id, u.id, u.id, me.id) });
+      const { text } = await json(req); if (!text) return send(res, 400, { error: 'message empty' });
+      const r = db.prepare('INSERT INTO messages(from_id,to_id,text,created) VALUES(?,?,?,?)').run(me.id, u.id, text, now());
+      notify(u.id, me.id, 'message', me.id, me.username + ' sent you a message'); return send(res, 200, { id: r.lastInsertRowid }); }
+    return send(res, 404, { error: 'not found' });
+  } catch (e) { console.error(e); return send(res, 500, { error: String(e.message || e) }); }
+});
+if (require.main === module) server.listen(PORT, () => console.log('Saanjh running http://localhost:' + PORT));
+module.exports = server;

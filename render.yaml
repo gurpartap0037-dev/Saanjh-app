@@ -1,0 +1,15 @@
+# Render.com blueprint — hosting account user aap bnaega (DEPLOYMENT.md vekho)
+services:
+  - type: web
+    name: saanjh
+    runtime: node
+    plan: free
+    buildCommand: "echo no build needed"
+    startCommand: "node server.js"
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: OWNER_SETUP_CODE
+        sync: false
