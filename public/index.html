@@ -21,6 +21,7 @@ nav span{cursor:pointer}nav img{width:28px;height:28px;border-radius:50%;object-
 .reel video{width:100%;height:100%;object-fit:cover}.reel .info{position:absolute;left:14px;bottom:18px;text-shadow:0 1px 4px #000}
 .auth{max-width:420px;margin:auto;padding:28px 20px;text-align:center}.auth img.logo{width:110px;height:110px;border-radius:26px}
 .card{padding:14px}.row{display:flex;align-items:center;gap:12px;padding:10px 14px}.muted{color:#aaa}.err{color:#ff6b6b}
+.musicrow{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #333;border-radius:12px;margin:6px 0;cursor:pointer}.musicrow.sel{border-color:#f5c542;background:#2a2110}.musicrow b{flex:1;font-size:15px}
 .msg{max-width:75%;padding:10px 14px;border-radius:18px;margin:6px 14px;background:#262626}.msg.me{background:#0095f6;margin-left:auto}
 </style></head><body>
 <header><img src="/logo.png"><b>Saanjh</b><div class="sp"></div><span onclick="go('notifications')" style="font-size:22px;cursor:pointer">♡</span><span onclick="go('messages')" style="font-size:22px;cursor:pointer">✈</span></header>
@@ -32,16 +33,28 @@ pa:{login:'Log in karo',create:'Profile bnao',username:'Username',name:'Tuhada n
 zh:{login:'登入',create:'建立個人檔案',username:'用戶名稱',name:'你的名字',password:'密碼（至少6個字元）',country:'選擇你的國家 🌍',edit:'編輯個人檔案',share:'分享個人檔案',posts:'帖子',followers:'粉絲',following:'追蹤中',follow:'追蹤',message:'訊息',settings:'設定',logout:'登出',caption:'寫說明…',post:'發佈',search:'搜尋用戶…',browse:'不登入瀏覽 →',tagline:'建立檔案、發佈短片、連結世界各地的人 🌍'},
 hi:{login:'लॉग इन',create:'प्रोफ़ाइल बनाएं',username:'यूज़रनेम',name:'आपका नाम',password:'पासवर्ड (6+ अक्षर)',country:'अपना देश चुनें 🌍',edit:'प्रोफ़ाइल बदलें',share:'प्रोफ़ाइल शेयर करें',posts:'पोस्ट',followers:'फ़ॉलोअर',following:'फ़ॉलोइंग',follow:'फ़ॉलो करें',message:'मैसेज',settings:'सेटिंग्स',logout:'लॉग आउट',caption:'कैप्शन लिखें…',post:'पोस्ट करें',search:'लोग खोजें…',browse:'बिना प्रोफ़ाइल देखें →',tagline:'अपनी प्रोफ़ाइल बनाएं, रील डालें, हर देश के लोगों से जुड़ें 🌍'}};
 let lang=localStorage.lang||'en', me=null, view='feed', profileUser=null;
+const MUSIC=[['bhangra-beat','🥁 Bhangra Beat'],['dhol-dhamaka','🔥 Dhol Dhamaka'],['tumbi-tune','🎸 Tumbi Tune'],['punjabi-party','🎉 Punjabi Party'],['romantic-slow','❤️ Romantic Slow'],['comedy-fun','😂 Comedy Fun']];
+const musicName=id=>(MUSIC.find(m=>m[0]===id)||[])[1]||'';
+let chosenMusic='', previewAudio=null;
+function stopMusic(){document.querySelectorAll('audio').forEach(a=>a.pause());if(previewAudio)previewAudio.pause()}
+function pickMusic(id){chosenMusic=id;document.querySelectorAll('.musicrow').forEach(r=>r.classList.toggle('sel',r.dataset.music===id));
+ if(previewAudio)previewAudio.pause();
+ if(id){previewAudio=new Audio('/music/'+id+'.mp3');previewAudio.loop=true;previewAudio.play().catch(()=>{})}}
+function tapMedia(el){const box=el.closest('.post,.reel');const a=box?box.querySelector('audio'):null;
+ if(el.tagName==='VIDEO'){if(a){el.muted=true;if(el.paused){el.play().catch(()=>{});a.play().catch(()=>{})}else{el.pause();a.pause()}}
+  else{el.muted=!el.muted;if(el.paused)el.play()}}
+ else if(a){a.paused?a.play().catch(()=>{}):a.pause()}}
 const t=k=>(I[lang]||I.en)[k]||k, $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function api(path,opt={}){opt.headers={...(opt.headers||{}),...(localStorage.token?{Authorization:'Bearer '+localStorage.token}:{})};
  if(opt.json){opt.headers['Content-Type']='application/json';opt.body=JSON.stringify(opt.json);delete opt.json}
  let r=await fetch(path,opt);if(r.status===401&&localStorage.token){delete localStorage.token;delete opt.headers.Authorization;r=await fetch(path,opt)}const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'error');return d}
 function avatar(u,size){return u&&u.avatar?`<img class="avatar" src="${u.avatar}">`:`<span class="avatar" style="display:inline-flex;align-items:center;justify-content:center">${esc((u?.username||'?')[0].toUpperCase())}</span>`}
-function mediaHtml(p,cls='media'){return p.kind==='reel'?`<video class="${cls}" src="${p.media}#t=0.1" preload="metadata" poster="${p.media.replace('-s.mp4','.jpg')}" playsinline loop muted onclick="this.muted=!this.muted;if(this.paused)this.play()"></video>`:`<img class="${cls}" src="${p.media}">`}
+function mediaHtml(p,cls='media'){return p.kind==='reel'?`<video class="${cls}" src="${p.media}#t=0.1" preload="metadata" poster="${p.media.replace('-s.mp4','.jpg')}" playsinline loop muted onclick="tapMedia(this)"></video>`:`<img class="${cls}" src="${p.media}" onclick="tapMedia(this)">`}
+function musicHtml(p){return p.music?`<audio src="/music/${p.music}.mp3" loop preload="none"></audio><div class="caption muted">🎵 ${musicName(p.music)}</div>`:''}
 async function boot(){try{me=(await api('/api/me')).user;lang=me.lang||lang}catch{me=null}
  $('#nav').style.display=me?'flex':'none'; if(me&&me.avatar)$('#navProfile').innerHTML=`<img src="${me.avatar}">`;
  if(!me&&!['feed','explore','reels','user'].includes(view))return auth(); go(view)}
-function go(v,arg){view=v;({feed,explore,reels,create,profile:()=>profile(me?.username),user:()=>profile(arg),messages:()=>messages(arg),notifications,settings}[v]||feed)()}
+function go(v,arg){stopMusic();view=v;({feed,explore,reels,create,profile:()=>profile(me?.username),user:()=>profile(arg),messages:()=>messages(arg),notifications,settings}[v]||feed)()}
 function auth(mode='create'){$('#app').innerHTML=`<div class="auth"><img class="logo" src="/logo.png"><h1 style="color:#f5c542;font-style:italic">Saanjh</h1><p>${t('tagline')}</p>
  <select onchange="lang=this.value;localStorage.lang=lang;auth('${mode}')">${['en','pa','zh','hi'].map(l=>`<option ${l===lang?'selected':''} value="${l}">${{en:'🌐 English',pa:'🌐 Punjabi',zh:'🌐 中文',hi:'🌐 हिन्दी'}[l]}</option>`).join('')}</select>
  <div style="display:flex;gap:8px"><button class="${mode==='create'?'gold':''}" style="flex:1" onclick="auth('create')">${t('create')}</button><button class="${mode==='login'?'gold':''}" style="flex:1" onclick="auth('login')">${t('login')}</button></div>
@@ -61,9 +74,11 @@ async function doAuth(mode){try{const d=await api('/api/'+(mode==='create'?'sign
 async function feed(){const d=await api('/api/feed');
  $('#app').innerHTML=`<div class="stories">${me?`<div class="story" onclick="go('create')"><div class="ring">${me.avatar?`<img src="${me.avatar}">`:`<div class="letter">${esc(me.username[0].toUpperCase())}</div>`}</div>Your story +</div>`:''}
  ${d.stories.map(s=>`<div class="story"><div class="ring">${s.avatar?`<img src="${s.avatar}">`:`<div class="letter">${esc(s.username[0].toUpperCase())}</div>`}</div>${esc(s.username)}</div>`).join('')}</div>
- ${d.posts.map(p=>postHtml(p)).join('')||'<p class="card muted">No posts yet</p>'}`;const io=new IntersectionObserver(es=>es.forEach(e=>{e.isIntersecting?e.target.play().catch(()=>{}):e.target.pause()}),{threshold:.5});document.querySelectorAll('.post video').forEach(v=>io.observe(v))}
+ ${d.posts.map(p=>postHtml(p)).join('')||'<p class="card muted">No posts yet</p>'}`;const io=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target.querySelector('video'),a=e.target.querySelector('audio');
+ if(e.isIntersecting){if(v)v.play().catch(()=>{});if(a)a.play().catch(()=>{})}else{if(v)v.pause();if(a)a.pause()}}),{threshold:.5});
+ document.querySelectorAll('.post').forEach(v=>io.observe(v))}
 function postHtml(p){return `<article class="post"><div class="head" onclick="go('user','${p.user.username}')">${avatar(p.user)}<b>${esc(p.user.username)}</b><span class="muted">${esc(p.user.country||'')}</span></div>
- ${mediaHtml(p)}<div class="actions"><span onclick="likePost(${p.id},this)">${p.liked?'❤️':'♡'}</span><span onclick="comments(${p.id})">💬</span><span onclick="sharePost()">✈</span><span style="margin-left:auto" onclick="savePost(${p.id},this)">${p.saved?'🔖':'♡'}</span></div>
+ ${mediaHtml(p)}${musicHtml(p)}<div class="actions"><span onclick="likePost(${p.id},this)">${p.liked?'❤️':'♡'}</span><span onclick="comments(${p.id})">💬</span><span onclick="sharePost()">✈</span><span style="margin-left:auto" onclick="savePost(${p.id},this)">${p.saved?'🔖':'♡'}</span></div>
  <div class="caption"><b>${p.likes} likes</b><br><b>${esc(p.user.username)}</b> ${esc(p.caption)}<br><span class="muted" onclick="comments(${p.id})">${p.comments} comments</span><div id="c${p.id}"></div></div></article>`}
 async function likePost(id,el){if(!me)return auth('login');const d=await api(`/api/posts/${id}/like`,{method:'POST'});el.textContent=d.post.liked?'❤️':'♡'}
 async function savePost(id,el){if(!me)return auth('login');const d=await api(`/api/posts/${id}/save`,{method:'POST'});el.textContent=d.post.saved?'🔖':'♡'}
@@ -71,20 +86,25 @@ function sharePost(){navigator.share?navigator.share({title:'Saanjh',url:locatio
 async function comments(id){const d=await api(`/api/posts/${id}/comments`);$(`#c${id}`).innerHTML=d.comments.map(c=>`<div><b>${esc(c.username)}</b> ${esc(c.text)}</div>`).join('')+
  (me?`<div style="display:flex;gap:8px"><input id="ci${id}" placeholder="Comment…"><button class="primary" onclick="addComment(${id})">➤</button></div>`:'')}
 async function addComment(id){await api(`/api/posts/${id}/comments`,{method:'POST',json:{text:$(`#ci${id}`).value}});comments(id)}
-async function reels(){const d=await api('/api/reels');$('#app').innerHTML=`<div class="reelwrap">${d.posts.map(p=>`<div class="reel"><video src="${p.media}" loop playsinline onclick="this.paused?this.play():this.pause()"></video>
- <div class="info"><b onclick="go('user','${p.user.username}')">@${esc(p.user.username)}</b><br>${esc(p.caption)}<br><span onclick="likePost(${p.id},this)">${p.liked?'❤️':'♡'}</span> ${p.likes} · 💬 ${p.comments}</div></div>`).join('')}</div>`;
- const io=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target.querySelector('video');e.isIntersecting?v.play().catch(()=>{}):v.pause()}),{threshold:.6});
+async function reels(){const d=await api('/api/reels');$('#app').innerHTML=`<div class="reelwrap">${d.posts.map(p=>`<div class="reel"><video src="${p.media}" loop playsinline ${p.music?'muted':''} onclick="tapMedia(this)"></video>${p.music?`<audio src="/music/${p.music}.mp3" loop preload="none"></audio>`:''}
+ <div class="info"><b onclick="go('user','${p.user.username}')">@${esc(p.user.username)}</b><br>${esc(p.caption)}${p.music?'<br>🎵 '+musicName(p.music):''}<br><span onclick="likePost(${p.id},this)">${p.liked?'❤️':'♡'}</span> ${p.likes} · 💬 ${p.comments}</div></div>`).join('')}</div>`;
+ const io=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target.querySelector('video'),a=e.target.querySelector('audio');
+ if(e.isIntersecting){v.play().catch(()=>{});if(a)a.play().catch(()=>{})}else{v.pause();if(a)a.pause()}}),{threshold:.6});
  document.querySelectorAll('.reel').forEach(r=>io.observe(r))}
 async function explore(){const q=prompt;$('#app').innerHTML=`<div class="card"><input id="q" placeholder="${t('search')}" oninput="doExplore(this.value)"><div id="res"></div></div>`;doExplore('')}
 async function doExplore(q){const d=await api('/api/explore?q='+encodeURIComponent(q));
  $('#res').innerHTML=d.users.map(u=>`<div class="row" onclick="go('user','${u.username}')">${avatar(u)}<div><b>${esc(u.username)}</b><br><span class="muted">${esc(u.name||'')} · ${esc(u.country||'')}</span></div></div>`).join('')+
  `<div class="grid">${d.posts.map(p=>mediaHtml(p,'')).join('')}</div>`}
-function create(){if(!me)return auth('login');$('#app').innerHTML=`<div class="card"><h2>Create</h2>
+function create(){if(!me)return auth('login');chosenMusic='';$('#app').innerHTML=`<div class="card"><h2>Create</h2>
  <select id="kind"><option value="post">Photo / Reel post</option><option value="story">Story</option></select>
- <input id="file" type="file" accept="image/*,video/*"><textarea id="cap" placeholder="${t('caption')}"></textarea><p class="err" id="e"></p>
+ <input id="file" type="file" accept="image/*,video/*"><textarea id="cap" placeholder="${t('caption')}"></textarea>
+ <h3>🎵 Music lao</h3>
+ <div class="musicrow sel" data-music="" onclick="pickMusic('')"><b>🚫 No music</b></div>
+ ${MUSIC.map(m=>`<div class="musicrow" data-music="${m[0]}" onclick="pickMusic('${m[0]}')"><b>${m[1]}</b><span>▶</span></div>`).join('')}
+ <p class="err" id="e"></p>
  <button class="primary" style="width:100%" onclick="doCreate()">${t('post')}</button></div>`}
 async function doCreate(){const f=$('#file').files[0];if(!f)return $('#e').textContent='Photo/video choose karo';
- const fd=new FormData();fd.append('file',f);fd.append('caption',$('#cap').value);fd.append('kind',$('#kind').value);
+ stopMusic();const fd=new FormData();fd.append('file',f);fd.append('caption',$('#cap').value);fd.append('kind',$('#kind').value);fd.append('music',chosenMusic);
  try{await api('/api/posts',{method:'POST',body:fd});go('feed')}catch(e){$('#e').textContent=e.message}}
 async function profile(username){if(!username)return auth('login');const d=await api('/api/users/'+username);const u=d.user;profileUser=u;const own=me&&me.id===u.id;
  $('#app').innerHTML=`<div class="profile"><div class="prow"><div class="ring" style="width:86px;height:86px" ${own?'onclick="photoPick()"':''}>${u.avatar?`<img src="${u.avatar}">`:`<div class="letter">${esc(u.username[0].toUpperCase())}</div>`}</div>
