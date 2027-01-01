@@ -160,6 +160,7 @@ nav span{cursor:pointer;padding:2px 12px;border-radius:10px;opacity:.55}nav span
 .msgwrap{position:relative;width:fit-content;max-width:82%}.msgwrap.me{margin-left:auto}.msgwrap .msg{max-width:none}.msgreact{position:absolute;right:8px;bottom:-11px;background:#262626;border:1px solid #444;border-radius:14px;padding:1px 7px;font-size:13px;z-index:2}.msgwrap.me .msgreact{right:auto;left:8px}.reactbtn{font-size:13px;color:#aaa;cursor:pointer;margin:-2px 18px 8px;width:fit-content}.reactbtn.me{margin-left:auto}
 .installbar{display:none;align-items:center;gap:10px;margin:10px 12px;padding:10px 12px;background:#1a1a1a;border:1px solid #f5c542;border-radius:14px}
 .installbar img{width:42px;height:42px;border-radius:10px}.installbar .it{flex:1;font-size:14px;line-height:1.35}.installbar .it b{color:#f5c542}
+.usebtn{background:#f5c542;color:#000;border:0;border-radius:999px;padding:6px 12px;font-weight:700;cursor:pointer}
 </style></head><body>
 <header id="topbar"><img src="/logo.png" onclick="go('feed')"><b onclick="go('feed')">Saanjh</b><div class="sp"></div><span class="hicon" id="notifHeart" onclick="go('notifications')" title="Notifications">♡<span class="notifbadge" id="notifBadge" style="display:none"></span></span><span class="hicon" onclick="go('messages')">✈</span></header>
 <div class="installbar" id="installBar"><img src="/icon-192.png" alt="Saanjh"><div class="it"><b>Install Saanjh app</b><br><span id="installHint">Get it on your home screen</span></div><button class="gold" id="installBtn" onclick="installApp()">Install</button><button onclick="dismissInstall()" aria-label="Close">✕</button></div>
@@ -184,7 +185,7 @@ const onlineSrc=u=>'/api/song-stream?u='+encodeURIComponent(u);
 const musicSrc=p=>!p||!p.music?'':(p.music.startsWith('https://')?onlineSrc(p.music):isCustomMusic(p)?p.music:'/music/'+p.music+'.mp3');
 const cleanSongName=n=>String(n||'').split(/[\\/]/).pop().replace(/\.(mp3|m4a|ogg|wav)$/i,'').replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim().slice(0,60)||'Apna song';
 const musicLabel=p=>isCustomMusic(p)?(p.music_name||cleanSongName(p.music)):musicName(p.music);
-let chosenMusic='', previewAudio=null, previewId='', musicCat='All', musicSource='local', onlineLoaded=false, navDepth=0, customSong=null, onlineSongs=[], onlineSong=null, onlineSeq=0;
+let chosenMusic='', previewAudio=null, previewId='', musicCat='All', musicSource='online', onlineLoaded=false, navDepth=0, customSong=null, onlineSongs=[], onlineSong=null, onlineSeq=0;
 const t=k=>(I[lang]||I.en)[k]||k, $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function richText(text){return esc(text).replace(/#([\p{L}\p{N}_]{1,50})/gu,(m,tag)=>`<span class="richlink" onclick="event.stopPropagation();go('hashtag','${tag.toLowerCase()}')">#${tag}</span>`).replace(/@([a-z0-9._]{3,30})/gi,(m,u)=>`<span class="richlink" onclick="event.stopPropagation();closeOverlay();go('user','${u.toLowerCase()}')">@${u}</span>`)}
 function toast(msg){const d=document.createElement('div');d.className='toast';d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
@@ -220,8 +221,8 @@ function pickOnline(i){onlineSong=onlineSongs[i];if(!onlineSong)return;chosenMus
 async function searchOnline(q){const box=$('#onlineSongs');if(!box)return;const seq=++onlineSeq;
  box.innerHTML='<div class="musicempty">Online songs labh rahe haan…</div>';
  try{const d=await api('/api/songs?q='+encodeURIComponent(q||''));if(seq!==onlineSeq||!$('#onlineSongs'))return;
-  onlineSongs=d.songs||[];
-  box.innerHTML=onlineSongs.length?onlineSongs.map((x,i)=>`<div class="musicrow${chosenMusic==='online'&&onlineSong&&onlineSong.stream===x.stream?' sel':''}" data-music="online:${i}" onclick="pickOnline(${i})">${songCover(x.title+x.artist,'🎤')}<div class="musictitle"><b>${esc(x.title)}</b><small>${esc(x.artist)}</small></div>${x.duration?`<span class="songmeta">${Math.floor(x.duration/60)}:${String(x.duration%60).padStart(2,'0')}</span>`:''}<span class="check">✓</span><button type="button" class="playbtn" data-play="online:${i}" aria-label="Preview" onclick="event.stopPropagation();toggleOnline(event,${i})">▶</button></div>`).join('')
+  onlineSongs=d.songs||[];const note=$('#onlineNote');if(note&&d.note)note.textContent=d.note;
+  box.innerHTML=onlineSongs.length?onlineSongs.map((x,i)=>`<div class="musicrow${chosenMusic==='online'&&onlineSong&&onlineSong.stream===x.stream?' sel':''}" data-music="online:${i}" onclick="pickOnline(${i})">${songCover(x.title+x.artist,'🎤')}<div class="musictitle"><b>${esc(x.title)}</b><small>${esc(x.artist)}</small></div>${x.duration?`<span class="songmeta">${Math.floor(x.duration/60)}:${String(x.duration%60).padStart(2,'0')}</span>`:''}<span class="check">✓</span><button type="button" class="usebtn" onclick="event.stopPropagation();pickOnline(${i});toast('Song lag gaya 🎵')">Use</button><button type="button" class="playbtn" data-play="online:${i}" aria-label="Preview" onclick="event.stopPropagation();toggleOnline(event,${i})">▶</button></div>`).join('')
    :'<div class="musicempty">Koi online song nahi milya.<br>Hor naam try karo.</div>'}
  catch(e){if(seq===onlineSeq&&$('#onlineSongs'))box.innerHTML='<div class="musicempty">Online songs hun nahi khul rahe.<br>Thodi der baad try karo.</div>'}}
 function toggleOnline(ev,i){ev.stopPropagation();
@@ -549,7 +550,7 @@ async function followExplore(u,btn){if(!me)return auth('login');btn.disabled=tru
  try{const d=await api(`/api/users/${u}/follow`,{method:'POST'});
   btn.textContent=d.following?'Following':d.requested?'Requested':t('follow');btn.className=d.following?'':'primary'}catch(e){toast(e.message)}
  btn.disabled=false}
-function create(kind){if(!me)return auth('login');chosenMusic='';musicCat='All';musicSource='local';onlineLoaded=false;previewId='';onlineSong=null;onlineSongs=[];clearCustomSong();
+function create(kind){if(!me)return auth('login');chosenMusic='';musicCat='All';musicSource='online';onlineLoaded=false;previewId='';onlineSong=null;onlineSongs=[];clearCustomSong();
  $('#app').innerHTML=backBar('Create')+`<div class="card createcard">
  <select id="kind"><option value="post"${kind==='story'?'':' selected'}>Photo / Reel post</option><option value="story"${kind==='story'?' selected':''}>Story</option></select>
  <input id="file" type="file" accept="image/*,video/*" onchange="previewFile(this)">
@@ -558,11 +559,11 @@ function create(kind){if(!me)return auth('login');chosenMusic='';musicCat='All';
  <section class="musicbox" id="musicBox">
   <div class="musichead"><h3>🎵 Music</h3><small>Optional</small></div>
   <div class="musictabs">
-   <button type="button" class="musictab on" data-source="local" onclick="setMusicSource('local')">Saanjh songs</button>
-   <button type="button" class="musictab" data-source="online" onclick="setMusicSource('online')">🌐 Online</button>
+   <button type="button" class="musictab" data-source="local" onclick="setMusicSource('local')">Saanjh songs</button>
+   <button type="button" class="musictab on" data-source="online" onclick="setMusicSource('online')">🌐 Online</button>
   </div>
   <div class="musicsearch">
-   <input id="musicq" placeholder="Saanjh song ja singer labho…" oninput="musicSearchInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();musicSearchGo()}">
+   <input id="musicq" placeholder="Song ja singer labho… (Punjabi, Hindi, Love)" oninput="musicSearchInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();musicSearchGo()}">
    <button type="button" class="primary" onclick="musicSearchGo()">Labho</button>
   </div>
   <div id="musicSel" class="musicselected"></div>
@@ -571,20 +572,20 @@ function create(kind){if(!me)return auth('login');chosenMusic='';musicCat='All';
   </button>
   <input id="songfile" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" hidden onchange="pickCustomSong(this)">
   <div id="customSong"></div>
-  <div id="localMusicPanel" class="musicpanel">
+  <div id="localMusicPanel" class="musicpanel" style="display:none">
    <div class="chips" id="localChips" style="padding-left:8px;padding-right:8px">${MUSIC_CATS.map(c=>`<span class="chip${c==='All'?' on':''}" data-cat="${c}" onclick="setMusicCat('${c}')">${c}</span>`).join('')}</div>
    <div class="musicrow sel" data-music="" onclick="pickMusic('')"><span class="songcover" style="background:#262626">🚫</span><div class="musictitle"><b>No music</b><small>Original awaaz hi chalegi</small></div><span class="check">✓</span></div>
    <div class="musiclist" id="localMusicList">${MUSIC.map(m=>`<div class="musicrow" data-music="${m[0]}" data-cat="${m[2]}" data-name="${(m[1]+' '+m[3]+' '+m[2]+' '+m[0]).toLowerCase()}" onclick="pickMusic('${m[0]}')">${songCover(m[1]+m[3],CAT_ICON[m[2]]||'🎵')}<div class="musictitle"><b>${m[1]}</b><small>${m[3]}</small></div><span class="songmeta">${m[2]}</span><span class="check">✓</span><button type="button" class="playbtn" data-play="${m[0]}" aria-label="Preview ${m[1]}" onclick="togglePreview(event,'${m[0]}')">▶</button></div>`).join('')}
    <div id="musicNone" class="musicempty" style="display:none">Koi song nahi milya</div></div>
   </div>
-  <div id="onlineMusicPanel" class="musicpanel" style="display:none">
-   <div class="chips" id="onlineChips" style="padding-left:8px;padding-right:8px">${['Punjabi','Hindi','Love','Party','Pop','Sad'].map(c=>`<span class="chip" data-q="${c}" onclick="onlineChip('${c}')">${c}</span>`).join('')}</div>
-   <div id="onlineSongs" class="musiclist"></div>
+  <div id="onlineMusicPanel" class="musicpanel">
+   <div class="chips" id="onlineChips" style="padding-left:8px;padding-right:8px">${['Trending','Punjabi','Bhangra','Hindi','Love','Romantic','Party','Dance','Pop','Sad','Wedding','Birthday','Attitude'].map(c=>`<span class="chip${c==='Trending'?' on':''}" data-q="${c==='Trending'?'':c}" onclick="onlineChip('${c==='Trending'?'':c}')">${c==='Trending'?'🔥 Trending':c}</span>`).join('')}</div>
+   <div class="musicnote" id="onlineNote">🔥 Trending asli awaaz wale songs — ik tap te song lag jayega, ▶ preview layi</div><div id="onlineSongs" class="musiclist"></div>
    <p class="musicnote">Asli awaaz wale online songs. Singer da credit post naal aape lag jayega.</p>
   </div>
  </section>
  <div class="prog" id="prog"><i id="progf"></i></div><p class="err" id="e"></p>
- <div class="postbar"><button type="button" class="primary" id="postbtn" onclick="doCreate()">${t('post')}</button></div></div>`}
+ <div class="postbar"><button type="button" class="primary" id="postbtn" onclick="doCreate()">${t('post')}</button></div></div>`;setMusicSource('online')}
 function previewFile(input){const f=input.files[0];if(!f)return;const url=URL.createObjectURL(f);
  $('#prev').innerHTML=f.type.startsWith('video')?`<video src="${url}" controls playsinline style="width:100%;max-height:50vh;border-radius:12px"></video>`:`<img src="${url}" style="width:100%;max-height:50vh;object-fit:cover;border-radius:12px">`}
 function doCreate(){const f=$('#file').files[0];if(!f)return $('#e').textContent='Photo/video choose karo';
