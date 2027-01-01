@@ -37,7 +37,7 @@ async function api(path,opt={}){opt.headers={...(opt.headers||{}),...(localStora
  if(opt.json){opt.headers['Content-Type']='application/json';opt.body=JSON.stringify(opt.json);delete opt.json}
  const r=await fetch(path,opt);const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'error');return d}
 function avatar(u,size){return u&&u.avatar?`<img class="avatar" src="${u.avatar}">`:`<span class="avatar" style="display:inline-flex;align-items:center;justify-content:center">${esc((u?.username||'?')[0].toUpperCase())}</span>`}
-function mediaHtml(p,cls='media'){return p.kind==='reel'?`<video class="${cls}" src="${p.media}#t=0.1" preload="metadata" controls playsinline loop></video>`:`<img class="${cls}" src="${p.media}">`}
+function mediaHtml(p,cls='media'){return p.kind==='reel'?`<video class="${cls}" src="${p.media}#t=0.1" preload="none" playsinline loop muted onclick="this.muted=!this.muted;if(this.paused)this.play()"></video>`:`<img class="${cls}" src="${p.media}">`}
 async function boot(){try{me=(await api('/api/me')).user;lang=me.lang||lang}catch{me=null}
  $('#nav').style.display=me?'flex':'none'; if(me&&me.avatar)$('#navProfile').innerHTML=`<img src="${me.avatar}">`;
  if(!me&&!['feed','explore','reels','user'].includes(view))return auth(); go(view)}
@@ -61,7 +61,7 @@ async function doAuth(mode){try{const d=await api('/api/'+(mode==='create'?'sign
 async function feed(){const d=await api('/api/feed');
  $('#app').innerHTML=`<div class="stories">${me?`<div class="story" onclick="go('create')"><div class="ring">${me.avatar?`<img src="${me.avatar}">`:`<div class="letter">${esc(me.username[0].toUpperCase())}</div>`}</div>Your story +</div>`:''}
  ${d.stories.map(s=>`<div class="story"><div class="ring">${s.avatar?`<img src="${s.avatar}">`:`<div class="letter">${esc(s.username[0].toUpperCase())}</div>`}</div>${esc(s.username)}</div>`).join('')}</div>
- ${d.posts.map(p=>postHtml(p)).join('')||'<p class="card muted">No posts yet</p>'}`}
+ ${d.posts.map(p=>postHtml(p)).join('')||'<p class="card muted">No posts yet</p>'};const io=new IntersectionObserver(es=>es.forEach(e=>{e.isIntersecting?e.target.play().catch(()=>{}):e.target.pause()}),{threshold:.5});document.querySelectorAll('.post video').forEach(v=>io.observe(v))}
 function postHtml(p){return `<article class="post"><div class="head" onclick="go('user','${p.user.username}')">${avatar(p.user)}<b>${esc(p.user.username)}</b><span class="muted">${esc(p.user.country||'')}</span></div>
  ${mediaHtml(p)}<div class="actions"><span onclick="likePost(${p.id},this)">${p.liked?'❤️':'♡'}</span><span onclick="comments(${p.id})">💬</span><span onclick="sharePost()">✈</span><span style="margin-left:auto" onclick="savePost(${p.id},this)">${p.saved?'🔖':'♡'}</span></div>
  <div class="caption"><b>${p.likes} likes</b><br><b>${esc(p.user.username)}</b> ${esc(p.caption)}<br><span class="muted" onclick="comments(${p.id})">${p.comments} comments</span><div id="c${p.id}"></div></div></article>`}
