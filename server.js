@@ -3,10 +3,12 @@
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { DatabaseSync } = require('node:sqlite');
 const PORT = process.env.PORT || 8080;
-const ROOT = __dirname, PUB = path.join(ROOT, 'public'), UP = path.join(ROOT, 'data', 'uploads');
+const ROOT = __dirname, PUB = path.join(ROOT, 'public'), DATA = process.env.DATA_DIR || path.join(ROOT, 'data'), UP = path.join(DATA, 'uploads');
 fs.mkdirSync(UP, { recursive: true });
-const SECRET = process.env.SESSION_SECRET || (() => { const f = path.join(ROOT, 'data', '.secret'); if (fs.existsSync(f)) return fs.readFileSync(f, 'utf8'); const s = crypto.randomBytes(32).toString('hex'); fs.writeFileSync(f, s, { mode: 0o600 }); return s; })();
-const db = new DatabaseSync(process.env.DB_PATH || path.join(ROOT, 'data', 'saanjh.db'));
+// copy seed reels into persistent uploads if missing (volume-safe)
+try { const seedDir = path.join(ROOT, 'data', 'uploads'); if (seedDir !== UP && fs.existsSync(seedDir)) for (const f of fs.readdirSync(seedDir)) { const d = path.join(UP, f); if (!fs.existsSync(d)) fs.copyFileSync(path.join(seedDir, f), d); } } catch {}
+const SECRET = process.env.SESSION_SECRET || (() => { const f = path.join(DATA, '.secret'); if (fs.existsSync(f)) return fs.readFileSync(f, 'utf8'); const s = crypto.randomBytes(32).toString('hex'); fs.writeFileSync(f, s, { mode: 0o600 }); return s; })();
+const db = new DatabaseSync(process.env.DB_PATH || path.join(DATA, 'saanjh.db'));
 db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT, pass TEXT, avatar TEXT, bio TEXT DEFAULT '', country TEXT DEFAULT 'Hong Kong', lang TEXT DEFAULT 'en', privacy TEXT DEFAULT 'public', is_owner INTEGER DEFAULT 0, created INTEGER);
 CREATE TABLE IF NOT EXISTS posts(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), kind TEXT, media TEXT, caption TEXT DEFAULT '', created INTEGER);
