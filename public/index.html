@@ -9,8 +9,16 @@ button{background:#262626;color:#fff;border:0;border-radius:10px;padding:9px 14p
 input,select,textarea{width:100%;background:#1a1a1a;color:#fff;border:1px solid #333;border-radius:10px;padding:12px;margin:6px 0;font-size:16px}
 .backbar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #222;position:sticky;top:55px;background:#000;z-index:15}
 .backbtn{font-size:22px;background:none;padding:2px 10px 2px 0}.backbar b{font-size:17px}
-.stories{display:flex;gap:14px;overflow-x:auto;padding:12px}.story{text-align:center;font-size:12px;min-width:66px;cursor:pointer}
-.ring{width:64px;height:64px;border-radius:50%;padding:3px;background:linear-gradient(45deg,#f5c542,#e1306c,#833ab4);margin:auto;cursor:pointer}
+.stories{display:flex;gap:16px;overflow-x:auto;padding:14px 14px 10px;scrollbar-width:none;border-bottom:1px solid #1c1c1c}.stories::-webkit-scrollbar{display:none}
+.story{text-align:center;font-size:12.5px;flex:0 0 auto;width:82px;cursor:pointer}
+.story .ring{width:76px;height:76px;padding:3px}
+.story .ring.seen{background:#3d3d3d}
+.story .ring.nostory{background:#2a2a2a}
+.story .slbl{margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f2f2f2}
+.story .slbl.seenlbl{color:#9a9a9a}
+.storywrap{position:relative;width:76px;margin:auto}
+.storyplus{position:absolute;right:0;bottom:0;width:25px;height:25px;border-radius:50%;background:#0095f6;color:#fff;border:3px solid #000;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;line-height:1;z-index:2}
+.ring{width:64px;height:64px;border-radius:50%;padding:3px;background:linear-gradient(45deg,#f9ce34,#ee2a7b,#6228d7);margin:auto;cursor:pointer}
 .ring img,.ring .letter{width:100%;height:100%;border-radius:50%;object-fit:cover;background:#333;display:flex;align-items:center;justify-content:center;font-size:24px;border:2px solid #000}
 .post{border-bottom:1px solid #222;padding-bottom:12px}.post .head{display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer}
 .avatar{width:38px;height:38px;border-radius:50%;object-fit:cover;background:#333;flex:none}
@@ -47,8 +55,13 @@ nav span{cursor:pointer;padding:2px 12px;border-radius:10px;opacity:.55}nav span
 .modal .x{position:absolute;top:16px;right:18px;font-size:30px;cursor:pointer;z-index:2}
 .storyview{width:100%;max-width:480px;height:100dvh;position:relative;background:#111}
 .storyview img,.storyview video{width:100%;height:100%;object-fit:cover}
-.sbar{position:absolute;top:12px;left:12px;right:52px;height:3px;background:rgba(255,255,255,.35);border-radius:3px;overflow:hidden;z-index:2}.sbar i{display:block;height:100%;background:#fff;width:0}
-.shead{position:absolute;top:24px;left:14px;display:flex;gap:10px;align-items:center;z-index:2;text-shadow:0 1px 4px #000}
+.sbars{position:absolute;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;display:flex;gap:5px;z-index:3}
+.sbar{flex:1;height:3px;background:rgba(255,255,255,.35);border-radius:3px;overflow:hidden}.sbar i{display:block;height:100%;background:#fff;width:0}
+.shead{position:absolute;top:calc(24px + env(safe-area-inset-top));left:14px;right:56px;display:flex;gap:10px;align-items:center;z-index:3;text-shadow:0 1px 4px #000}
+.shead .avatar{width:34px;height:34px}
+.stap{position:absolute;inset:0;display:flex;z-index:2}.stap div{flex:1}
+.storyview .x{position:absolute;top:calc(18px + env(safe-area-inset-top));right:16px;font-size:28px;cursor:pointer;z-index:4;text-shadow:0 1px 4px #000}
+.smusic{position:absolute;left:14px;right:14px;bottom:calc(26px + env(safe-area-inset-bottom));z-index:3;text-shadow:0 1px 4px #000;line-height:1.4}
 .sheet{position:fixed;left:0;right:0;bottom:0;max-height:72dvh;background:#161616;border-radius:18px 18px 0 0;z-index:60;padding:14px;overflow-y:auto}
 .sheet .grab{width:44px;height:5px;background:#444;border-radius:4px;margin:0 auto 12px}
 .crow{display:flex;gap:10px;padding:8px 0;align-items:flex-start}
@@ -192,7 +205,7 @@ function go(v,arg,push=true){stopMusic();closeOverlay();const tb=$('#topbar');if
  if(v!=='notifications')refreshNotifBadge();
  if(push){navDepth++;history.pushState({v,arg:viewArg},'', '#'+v+(viewArg?'/'+encodeURIComponent(viewArg):''));}
  if(!me&&['create','messages','notifications','settings','admin','profile'].includes(v))return auth('login');
- ({feed:()=>run(feed),explore:()=>run(explore),reels:()=>run(reels),create:()=>create(),profile:()=>run(()=>profile(me?.username)),user:()=>run(()=>profile(arg)),
+ ({feed:()=>run(feed),explore:()=>run(explore),reels:()=>run(reels),create:()=>create(arg),profile:()=>run(()=>profile(me?.username)),user:()=>run(()=>profile(arg)),
    messages:()=>run(()=>messages(arg)),notifications:()=>run(notifications),settings:()=>settings(),admin:()=>run(admin),
    post:()=>run(()=>postView(arg)),list:()=>run(()=>listUsers(arg.split(':')[0],arg.split(':')[1]))}[v]||(()=>run(feed)))()}
 function goBack(){if(navDepth>0)history.back();else go('feed')}
@@ -224,25 +237,63 @@ async function doAuth(mode){try{const d=await api('/api/'+(mode==='create'?'sign
 function observePosts(sel){const io=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target.querySelector('video'),a=e.target.querySelector('audio');
  if(e.isIntersecting){if(v)v.play().catch(()=>{});if(a)a.play().catch(()=>{})}else{if(v)v.pause();if(a)a.pause()}}),{threshold:.5});
  document.querySelectorAll(sel).forEach(el=>io.observe(el))}
+function storyGroups(){const byUser={};
+ for(const st of feedStories){(byUser[st.user_id]??=[]).push(st)}
+ return Object.values(byUser).map(items=>{items.sort((a,b)=>a.created-b.created);
+  const last=items[items.length-1];
+  return{user_id:last.user_id,username:last.username,avatar:last.avatar,items,latest:last.created,
+   seen:items.every(x=>x.seen),own:!!me&&last.user_id===me.id}});
+}
+function storyRing(g){const inner=g.avatar?`<img src="${g.avatar}">`:`<div class="letter">${esc((g.username||'?')[0].toUpperCase())}</div>`;
+ return `<div class="ring${g.seen&&!g.own?' seen':''}">${inner}</div>`}
+function storiesHtml(){const groups=storyGroups();
+ const own=groups.find(g=>g.own);
+ const others=groups.filter(g=>!g.own).sort((a,b)=>(a.seen-b.seen)||(b.latest-a.latest));
+ const your=me?`<div class="story" data-story-user="${me.id}" onclick="${own?`openStory(${me.id})`:`go('create','story')`}">
+   <div class="storywrap"><div class="ring${own?'':' nostory'}">${me.avatar?`<img src="${me.avatar}">`:`<div class="letter">${esc(me.username[0].toUpperCase())}</div>`}</div>
+   <span class="storyplus" title="Story pao" onclick="event.stopPropagation();go('create','story')">+</span></div>
+   <div class="slbl">Your story</div></div>`:'';
+ const rest=others.map(g=>`<div class="story" data-story-user="${g.user_id}" onclick="openStory(${g.user_id})">${storyRing(g)}<div class="slbl${g.seen?' seenlbl':''}">${esc(g.username)}</div></div>`).join('');
+ return (your||rest)?`<div class="stories">${your}${rest}</div>`:''}
 async function feed(){const d=await api('/api/feed');feedStories=d.stories||[];
- const seen={};const storyUsers=feedStories.filter(s=>!seen[s.user_id]&&(seen[s.user_id]=1));
- $('#app').innerHTML=`<div class="stories">${me?`<div class="story" onclick="go('create')"><div class="ring">${me.avatar?`<img src="${me.avatar}">`:`<div class="letter">${esc(me.username[0].toUpperCase())}</div>`}</div>Your story +</div>`:''}
- ${storyUsers.map(s=>`<div class="story" onclick="openStory(${s.user_id})"><div class="ring">${s.avatar?`<img src="${s.avatar}">`:`<div class="letter">${esc(s.username[0].toUpperCase())}</div>`}</div>${esc(s.username)}</div>`).join('')}</div>
- ${d.posts.map(p=>postHtml(p)).join('')||'<p class="card muted">No posts yet</p>'}`;
+ $('#app').innerHTML=storiesHtml()+
+ `${d.posts.map(p=>postHtml(p)).join('')||'<p class="card muted">No posts yet</p>'}`;
  observePosts('.post')}
-function openStory(userId){const items=feedStories.filter(s=>s.user_id===userId);if(!items.length)return;let i=0;
- const show=()=>{const s=items[i];const isVid=/\.(mp4|mov|webm)$/i.test(s.media);
-  $('#overlay').innerHTML=`<div class="modal"><span class="x" onclick="closeOverlay()">✕</span><div class="storyview">
-   <div class="sbar"><i id="sprog"></i></div>
-   <div class="shead">${avatar({username:s.username,avatar:s.avatar})}<b onclick="closeOverlay();go('user','${s.username}')">${esc(s.username)}</b></div>
-   ${isVid?`<video src="${s.media}" autoplay playsinline ${s.music?'muted':''}></video>`:`<img src="${s.media}">`}
-   ${s.music?`<audio src="${musicSrc(s)}" autoplay loop></audio><div style="position:absolute;left:14px;right:14px;bottom:26px;z-index:2;text-shadow:0 1px 4px #000">🎵 ${esc(musicLabel(s))}${s.music_credit?`<br><small>${esc(s.music_credit)}</small>`:''}</div>`:''}
-   <div style="position:absolute;inset:0;display:flex"><div style="flex:1" onclick="prevStory()"></div><div style="flex:1" onclick="nextStory()"></div></div>
+function storyAgo(ts){const m=Math.max(1,Math.round((Date.now()-ts)/6e4));
+ return m<60?m+'m':Math.round(m/60)+'h'}
+function markStorySeen(s){if(!me||s.user_id===me.id||s.seen)return;s.seen=true;
+ api('/api/stories/'+s.id+'/seen',{method:'POST'}).catch(()=>{});
+ const g=storyGroups().find(x=>x.user_id===s.user_id);
+ if(g&&g.seen){const el=document.querySelector(`[data-story-user="${s.user_id}"]`);
+  if(el){el.querySelector('.ring')?.classList.add('seen');el.querySelector('.slbl')?.classList.add('seenlbl')}}}
+function openStory(userId){const groups=storyGroups();
+ const own=groups.filter(g=>g.own);
+ const others=groups.filter(g=>!g.own).sort((a,b)=>(a.seen-b.seen)||(b.latest-a.latest));
+ const ordered=[...own,...others];
+ let gi=ordered.findIndex(g=>g.user_id===userId);if(gi<0)return;
+ let i=0;
+ const show=()=>{const g=ordered[gi],items=g.items,s=items[i];if(!s){closeOverlay();return}
+  markStorySeen(s);
+  const isVid=/\.(mp4|mov|webm)$/i.test(s.media);
+  $('#overlay').innerHTML=`<div class="modal"><div class="storyview">
+   <div class="sbars">${items.map((x,j)=>`<div class="sbar"><i id="sprog${j}" style="width:${j<i?100:0}%"></i></div>`).join('')}</div>
+   <span class="x" onclick="closeOverlay()">✕</span>
+   <div class="shead">${avatar({username:s.username,avatar:s.avatar})}<b onclick="closeOverlay();go('user','${s.username}')">${esc(s.username)}</b><span style="color:#ddd">${storyAgo(s.created)}</span></div>
+   ${isVid?`<video id="svid" src="${s.media}" autoplay playsinline ${s.music?'muted':''}></video>`:`<img src="${s.media}">`}
+   ${s.music?`<audio src="${musicSrc(s)}" autoplay loop></audio><div class="smusic">🎵 ${esc(musicLabel(s))}${s.music_credit?`<br><small>${esc(s.music_credit)}</small>`:''}</div>`:''}
+   <div class="stap"><div onclick="prevStory()"></div><div onclick="nextStory()"></div></div>
   </div></div>`;
-  const bar=$('#sprog');let w=0;clearInterval(window._storyTimer);
-  window._storyTimer=setInterval(()=>{w+=2;if(bar)bar.style.width=w+'%';if(w>=100)nextStory()},100)};
- window.nextStory=()=>{i++;if(i>=items.length){closeOverlay();return}show()};
- window.prevStory=()=>{i=Math.max(0,i-1);show()};show()}
+  const bar=document.getElementById('sprog'+i),vid=document.getElementById('svid');
+  let w=0;clearInterval(window._storyTimer);
+  window._storyTimer=setInterval(()=>{let total=5000;
+   if(vid&&vid.duration&&isFinite(vid.duration))total=Math.max(1500,vid.duration*1000);
+   w+=100/total*100;if(bar)bar.style.width=Math.min(100,w)+'%';
+   if(w>=100)nextStory()},100)};
+ window.nextStory=()=>{const g=ordered[gi];i++;
+  if(i>=g.items.length){gi++;i=0;if(gi>=ordered.length){closeOverlay();return}}show()};
+ window.prevStory=()=>{i--;
+  if(i<0){if(gi>0){gi--;i=ordered[gi].items.length-1}else i=0}show()};
+ show()}
 function postHtml(p,full=false){return `<article class="post${full?' full':''}"><div class="head" onclick="go('user','${p.user.username}')">${avatar(p.user)}<b>${esc(p.user.username)}</b><span class="muted">${esc(p.user.country||'')}</span></div>
  ${mediaHtml(p,full)}${musicHtml(p)}
  <div class="actions"><span data-like data-liked="${p.liked?1:0}" onclick="likePost(${p.id},this)">${p.liked?'❤️':'♡'}</span><span onclick="openComments(${p.id})">💬</span><span onclick="sharePost(${p.id})">✈</span><span style="margin-left:auto" onclick="savePost(${p.id},this)">${p.saved?'🔖':'♡'}</span></div>
@@ -299,9 +350,9 @@ async function followExplore(u,btn){if(!me)return auth('login');btn.disabled=tru
  try{const d=await api(`/api/users/${u}/follow`,{method:'POST'});
   btn.textContent=d.following?'Following':d.requested?'Requested':t('follow');btn.className=d.following?'':'primary'}catch(e){toast(e.message)}
  btn.disabled=false}
-function create(){if(!me)return auth('login');chosenMusic='';musicCat='All';previewId='';onlineSong=null;onlineSongs=[];clearCustomSong();
+function create(kind){if(!me)return auth('login');chosenMusic='';musicCat='All';previewId='';onlineSong=null;onlineSongs=[];clearCustomSong();
  $('#app').innerHTML=backBar('Create')+`<div class="card">
- <select id="kind"><option value="post">Photo / Reel post</option><option value="story">Story</option></select>
+ <select id="kind"><option value="post"${kind==='story'?'':' selected'}>Photo / Reel post</option><option value="story"${kind==='story'?' selected':''}>Story</option></select>
  <input id="file" type="file" accept="image/*,video/*" onchange="previewFile(this)">
  <div id="prev"></div>
  <textarea id="cap" placeholder="${t('caption')}"></textarea>
