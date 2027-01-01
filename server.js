@@ -29,6 +29,7 @@ if (!db.prepare('PRAGMA table_info(stories)').all().some(c => c.name === 'music_
 if (!db.prepare('PRAGMA table_info(posts)').all().some(c => c.name === 'music_credit')) db.exec("ALTER TABLE posts ADD COLUMN music_credit TEXT DEFAULT ''");
 if (!db.prepare('PRAGMA table_info(stories)').all().some(c => c.name === 'music_credit')) db.exec("ALTER TABLE stories ADD COLUMN music_credit TEXT DEFAULT ''");
 if (!db.prepare('PRAGMA table_info(comments)').all().some(c => c.name === 'parent_id')) db.exec("ALTER TABLE comments ADD COLUMN parent_id INTEGER");
+if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'last_seen')) db.exec("ALTER TABLE users ADD COLUMN last_seen INTEGER");
 const COUNTRIES = ['India', 'Hong Kong', 'Canada', 'China', 'United Kingdom', 'United States', 'Australia', 'Pakistan', 'Other'];
 // No country default: only a country the user actually chose is stored; missing/invalid stays empty (hidden in UI).
 const cleanCountry = v => COUNTRIES.includes(String(v || '').trim()) ? String(v).trim() : '';
@@ -37,7 +38,13 @@ const hash = p => { const s = crypto.randomBytes(16).toString('hex'); return s +
 const verify = (p, h) => { if (!h) return false; const [s, x] = h.split(':'); return crypto.timingSafeEqual(Buffer.from(x, 'hex'), crypto.scryptSync(p, s, 64)); };
 const token = u => { const b = Buffer.from(JSON.stringify({ id: u.id, exp: now() + 30 * 864e5 })).toString('base64url'); return b + '.' + crypto.createHmac('sha256', SECRET).update(b).digest('base64url'); };
 const authUser = req => { try { const t = (req.headers.authorization || '').replace('Bearer ', ''); const [b, sig] = t.split('.'); if (crypto.createHmac('sha256', SECRET).update(b).digest('base64url') !== sig) return null; const p = JSON.parse(Buffer.from(b, 'base64url')); if (p.exp < now()) return null; return db.prepare('SELECT * FROM users WHERE id=?').get(p.id) || null; } catch { return null; } };
+// Online presence: seen within 2 minutes = online (green dot). Writes throttled to 30s per user.
+const ONLINE_MS = 2 * 60e3;
+const isOnline = u => !!(u && u.last_seen && now() - u.last_seen <= ONLINE_MS);
+function touchSeen(u) { if (!u) return; const t = now();
+  if (!u.last_seen || t - u.last_seen >= 30e3) { db.prepare('UPDATE users SET last_seen=? WHERE id=?').run(t, u.id); u.last_seen = t; } }
 const pub = u => u && ({ id: u.id, username: u.username, name: u.name, avatar: u.avatar, bio: u.bio, country: u.country, lang: u.lang, privacy: u.privacy, is_owner: !!u.is_owner,
+  is_online: isOnline(u), last_seen: u.last_seen || null,
   posts: db.prepare('SELECT COUNT(*) c FROM posts WHERE user_id=?').get(u.id).c,
   followers: db.prepare('SELECT COUNT(*) c FROM follows WHERE following=?').get(u.id).c,
   following: db.prepare('SELECT COUNT(*) c FROM follows WHERE follower=?').get(u.id).c });
@@ -51,7 +58,7 @@ function postRow(p, viewer) { const u = db.prepare('SELECT * FROM users WHERE id
 // Threaded comments: roots with replies nested (reply-to-reply flattens under its root, IG-style).
 // Old flat comments (parent_id NULL) stay roots, so existing threads keep showing.
 function threadedComments(postId) {
-  const rows = db.prepare('SELECT c.*,u.username,u.avatar FROM comments c JOIN users u ON u.id=c.user_id WHERE c.post_id=? ORDER BY c.created,c.id').all(postId);
+  const rows = db.prepare('SELECT c.*,u.username,u.avatar,u.last_seen FROM comments c JOIN users u ON u.id=c.user_id WHERE c.post_id=? ORDER BY c.created,c.id').all(postId).map(c => ({ ...c, is_online: isOnline(c) }));
   const byId = new Map(rows.map(c => [c.id, { ...c, parent_id: c.parent_id || null, replies: [] }]));
   const roots = [];
   for (const c of byId.values()) {
@@ -162,6 +169,7 @@ function serveFile(res, file) { if (!fs.existsSync(file)) { res.writeHead(404); 
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x'); const p = url.pathname; const me = authUser(req);
+  if (me && p.startsWith('/api/')) touchSeen(me);
   if (req.method === 'OPTIONS') return send(res, 200, {});
   try {
     if (p === '/' || p === '/index.html') return serveFile(res, path.join(PUB, 'index.html'));
@@ -184,26 +192,36 @@ const server = http.createServer(async (req, res) => {
       while (true) { const { done, value } = await reader.read(); if (done) break; res.write(Buffer.from(value)); }
       return res.end(); }
     if (p === '/api/health') return send(res, 200, { ok: true, app: 'Saanjh', users: db.prepare('SELECT COUNT(*) c FROM users').get().c, posts: db.prepare('SELECT COUNT(*) c FROM posts').get().c });
+    if (p === '/api/presence' && (req.method === 'POST' || req.method === 'GET')) { // heartbeat (logged in) + status check (guest-safe)
+      let usernames = [];
+      if (req.method === 'POST') { try { usernames = (await json(req)).usernames || []; } catch {} }
+      else usernames = (url.searchParams.get('usernames') || '').split(',').filter(Boolean);
+      const users = {};
+      for (const name of [...new Set(usernames.map(x => String(x).toLowerCase()).filter(x => /^[\w.]{1,30}$/.test(x)))].slice(0, 100)) {
+        const u = db.prepare('SELECT username,last_seen FROM users WHERE username=?').get(name);
+        if (u) users[u.username] = { is_online: isOnline(u), last_seen: u.last_seen || null }; }
+      return send(res, 200, { ok: true, is_online: me ? isOnline(me) : false, last_seen: me ? (me.last_seen || null) : null, users }); }
     if (p === '/api/signup' && req.method === 'POST') { const { username, name, password, country, lang } = await json(req);
       if (!/^[a-z0-9._]{3,30}$/i.test(username || '') || !password || password.length < 6) return send(res, 400, { error: 'Username 3+ letters, password 6+ characters' });
       if (db.prepare('SELECT id FROM users WHERE username=?').get(username.toLowerCase())) return send(res, 409, { error: 'Username already taken' });
-      const r = db.prepare('INSERT INTO users(username,name,pass,country,lang,created) VALUES(?,?,?,?,?,?)').run(username.toLowerCase(), name || username, hash(password), cleanCountry(country), lang || 'en', now());
+      const r = db.prepare('INSERT INTO users(username,name,pass,country,lang,created,last_seen) VALUES(?,?,?,?,?,?,?)').run(username.toLowerCase(), name || username, hash(password), cleanCountry(country), lang || 'en', now(), now());
       const u = db.prepare('SELECT * FROM users WHERE id=?').get(r.lastInsertRowid); return send(res, 200, { token: token(u), user: pub(u) }); }
     if (p === '/api/login' && req.method === 'POST') { const { username, password } = await json(req);
       const u = db.prepare('SELECT * FROM users WHERE username=?').get((username || '').toLowerCase());
       if (!u || !verify(password || '', u.pass)) return send(res, 401, { error: u && !u.pass ? 'Owner account: set password with setup code first' : 'Wrong username or password' });
+      db.prepare('UPDATE users SET last_seen=? WHERE id=?').run(now(), u.id); u.last_seen = now();
       return send(res, 200, { token: token(u), user: pub(u) }); }
     if (p === '/api/owner-setup' && req.method === 'POST') { const { code, password } = await json(req);
       if (!process.env.OWNER_SETUP_CODE || code !== process.env.OWNER_SETUP_CODE) return send(res, 403, { error: 'Setup code wrong or not set on server' });
       if (!password || password.length < 6) return send(res, 400, { error: 'Password 6+ characters' });
-      db.prepare("UPDATE users SET pass=? WHERE username='gurpartapsinghhk'").run(hash(password));
+      db.prepare("UPDATE users SET pass=?,last_seen=? WHERE username='gurpartapsinghhk'").run(hash(password), now());
       const u = db.prepare("SELECT * FROM users WHERE username='gurpartapsinghhk'").get(); return send(res, 200, { token: token(u), user: pub(u) }); }
     if (p === '/api/me') { if (!me) return send(res, 401, { error: 'login first' }); return send(res, 200, { user: pub(me) }); }
     if (p === '/api/feed') { const rows = db.prepare('SELECT * FROM posts ORDER BY created DESC LIMIT 100').all()
       .filter(r => canSee(me, db.prepare('SELECT * FROM users WHERE id=?').get(r.user_id)));
-      const stories = db.prepare('SELECT s.*,u.username,u.avatar,u.privacy FROM stories s JOIN users u ON u.id=s.user_id WHERE s.created>? ORDER BY s.created DESC').all(now() - 864e5)
+      const stories = db.prepare('SELECT s.*,u.username,u.avatar,u.privacy,u.last_seen FROM stories s JOIN users u ON u.id=s.user_id WHERE s.created>? ORDER BY s.created DESC').all(now() - 864e5)
         .filter(s => canSee(me, { id: s.user_id, privacy: s.privacy }))
-        .map(({ privacy, ...s }) => ({ ...s, seen: me ? !!db.prepare('SELECT 1 FROM story_views WHERE story_id=? AND user_id=?').get(s.id, me.id) : false }));
+        .map(({ privacy, ...s }) => ({ ...s, is_online: isOnline(s), seen: me ? !!db.prepare('SELECT 1 FROM story_views WHERE story_id=? AND user_id=?').get(s.id, me.id) : false }));
       return send(res, 200, { posts: rows.map(r => postRow(r, me)), stories }); }
     if (p === '/api/reels') { const rows = db.prepare("SELECT * FROM posts WHERE kind='reel' ORDER BY created DESC LIMIT 100").all()
       .filter(r => canSee(me, db.prepare('SELECT * FROM users WHERE id=?').get(r.user_id))); return send(res, 200, { posts: rows.map(r => postRow(r, me)) }); }
@@ -233,11 +251,11 @@ const server = http.createServer(async (req, res) => {
     // auth required below
     if (!me) return send(res, 401, { error: 'login first' });
     if (p === '/api/admin/stats' && req.method === 'GET') { if (!me.is_owner) return send(res, 403, { error: 'owner only' });
-      const users = db.prepare('SELECT * FROM users ORDER BY created DESC, id DESC').all().map(u => ({ id: u.id, username: u.username, name: u.name, avatar: u.avatar, country: u.country, lang: u.lang, privacy: u.privacy, is_owner: !!u.is_owner, joined: u.created || null,
+      const users = db.prepare('SELECT * FROM users ORDER BY created DESC, id DESC').all().map(u => ({ id: u.id, username: u.username, name: u.name, avatar: u.avatar, country: u.country, lang: u.lang, privacy: u.privacy, is_owner: !!u.is_owner, joined: u.created || null, is_online: isOnline(u), last_seen: u.last_seen || null,
         posts: db.prepare('SELECT COUNT(*) c FROM posts WHERE user_id=?').get(u.id).c,
         followers: db.prepare('SELECT COUNT(*) c FROM follows WHERE following=?').get(u.id).c,
         following: db.prepare('SELECT COUNT(*) c FROM follows WHERE follower=?').get(u.id).c }));
-      return send(res, 200, { totalUsers: users.length,
+      return send(res, 200, { totalUsers: users.length, onlineUsers: users.filter(u => u.is_online).length,
         totalPosts: db.prepare('SELECT COUNT(*) c FROM posts').get().c,
         totalReels: db.prepare("SELECT COUNT(*) c FROM posts WHERE kind='reel'").get().c,
         users }); }
@@ -289,7 +307,7 @@ const server = http.createServer(async (req, res) => {
         if (!parent) return send(res, 400, { error: 'parent comment nahi milya' });
       }
       const r = db.prepare('INSERT INTO comments(post_id,user_id,text,created,parent_id) VALUES(?,?,?,?,?)').run(post.id, me.id, clean, now(), parent ? parent.id : null);
-      const comment = db.prepare('SELECT c.*,u.username,u.avatar FROM comments c JOIN users u ON u.id=c.user_id WHERE c.id=?').get(r.lastInsertRowid);
+      const comment = db.prepare('SELECT c.*,u.username,u.avatar,u.last_seen FROM comments c JOIN users u ON u.id=c.user_id WHERE c.id=?').get(r.lastInsertRowid); comment.is_online = isOnline(comment);
       if (parent) { comment.reply_to_username = parent.username;
         let root = parent, guard = 0;
         while (root.parent_id && guard++ < 100) { const up = db.prepare('SELECT * FROM comments WHERE id=? AND post_id=?').get(root.parent_id, post.id); if (!up) break; root = up; }
@@ -312,12 +330,12 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true }); }
     if (p === '/api/notifications/count') { const row = db.prepare('SELECT COUNT(*) c FROM notifications WHERE user_id=? AND seen=0').get(me.id);
       return send(res, 200, { unread: row.c }); }
-    if (p === '/api/notifications') { const rows = db.prepare('SELECT n.*,u.username,u.avatar FROM notifications n LEFT JOIN users u ON u.id=n.actor_id WHERE n.user_id=? ORDER BY n.created DESC LIMIT 100').all(me.id);
+    if (p === '/api/notifications') { const rows = db.prepare('SELECT n.*,u.username,u.avatar,u.last_seen FROM notifications n LEFT JOIN users u ON u.id=n.actor_id WHERE n.user_id=? ORDER BY n.created DESC LIMIT 100').all(me.id).map(n => ({ ...n, is_online: isOnline(n) }));
       const unread = rows.filter(n => !n.seen).length;
       db.prepare('UPDATE notifications SET seen=1 WHERE user_id=?').run(me.id); return send(res, 200, { notifications: rows, unread }); }
-    if (p === '/api/messages' && req.method === 'GET') { const rows = db.prepare(`SELECT u.id,u.username,u.avatar,u.name, (SELECT text FROM messages WHERE (from_id=u.id AND to_id=?) OR (from_id=? AND to_id=u.id) ORDER BY created DESC LIMIT 1) last
+    if (p === '/api/messages' && req.method === 'GET') { const rows = db.prepare(`SELECT u.id,u.username,u.avatar,u.name,u.last_seen, (SELECT text FROM messages WHERE (from_id=u.id AND to_id=?) OR (from_id=? AND to_id=u.id) ORDER BY created DESC LIMIT 1) last
       FROM users u WHERE u.id IN (SELECT from_id FROM messages WHERE to_id=? UNION SELECT to_id FROM messages WHERE from_id=?)`).all(me.id, me.id, me.id, me.id);
-      return send(res, 200, { conversations: rows }); }
+      return send(res, 200, { conversations: rows.map(c => ({ ...c, is_online: isOnline(c) })) }); }
     if (m = p.match(/^\/api\/messages\/([\w.]+)$/)) { const u = db.prepare('SELECT * FROM users WHERE username=?').get(m[1].toLowerCase());
       if (!u) return send(res, 404, { error: 'user not found' });
       if (req.method === 'GET') return send(res, 200, { user: pub(u), messages: db.prepare('SELECT * FROM messages WHERE (from_id=? AND to_id=?) OR (from_id=? AND to_id=?) ORDER BY created').all(me.id, u.id, u.id, me.id) });
