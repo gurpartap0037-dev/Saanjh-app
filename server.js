@@ -30,6 +30,7 @@ if (!db.prepare('PRAGMA table_info(posts)').all().some(c => c.name === 'music_cr
 if (!db.prepare('PRAGMA table_info(stories)').all().some(c => c.name === 'music_credit')) db.exec("ALTER TABLE stories ADD COLUMN music_credit TEXT DEFAULT ''");
 if (!db.prepare('PRAGMA table_info(comments)').all().some(c => c.name === 'parent_id')) db.exec("ALTER TABLE comments ADD COLUMN parent_id INTEGER");
 if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'last_seen')) db.exec("ALTER TABLE users ADD COLUMN last_seen INTEGER");
+if (!db.prepare('PRAGMA table_info(messages)').all().some(c => c.name === 'post_id')) db.exec("ALTER TABLE messages ADD COLUMN post_id INTEGER");
 const COUNTRIES = ['India', 'Hong Kong', 'Canada', 'China', 'United Kingdom', 'United States', 'Australia', 'Pakistan', 'Other'];
 // No country default: only a country the user actually chose is stored; missing/invalid stays empty (hidden in UI).
 const cleanCountry = v => COUNTRIES.includes(String(v || '').trim()) ? String(v).trim() : '';
@@ -55,6 +56,16 @@ function postRow(p, viewer) { const u = db.prepare('SELECT * FROM users WHERE id
   comments: db.prepare('SELECT COUNT(*) c FROM comments WHERE post_id=?').get(p.id).c,
   liked: viewer ? !!db.prepare('SELECT 1 FROM likes WHERE post_id=? AND user_id=?').get(p.id, viewer.id) : false,
   saved: viewer ? !!db.prepare('SELECT 1 FROM saves WHERE post_id=? AND user_id=?').get(p.id, viewer.id) : false }; }
+// Shared post in DM: lightweight card info + preview text for thread/list.
+const sharePreview = post => post && post.kind === 'reel' ? '🎥 Reel share kiti' : '📷 Photo share kiti';
+function sharedPost(post, viewer) { if (!post) return null;
+  const u = db.prepare('SELECT * FROM users WHERE id=?').get(post.user_id);
+  if (!u || !canSee(viewer, u)) return null;
+  return { id: post.id, kind: post.kind, media: post.media, caption: post.caption || '',
+    user: { username: u.username, name: u.name, avatar: u.avatar, is_online: isOnline(u) } }; }
+function messageRow(m, viewer) { const post = m.post_id ? db.prepare('SELECT * FROM posts WHERE id=?').get(m.post_id) : null;
+  return { ...m, post_id: m.post_id || null, post: sharedPost(post, viewer),
+    preview: m.post_id ? (post ? sharePreview(post) : '🔒 Private post') : null }; }
 // Threaded comments: roots with replies nested (reply-to-reply flattens under its root, IG-style).
 // Old flat comments (parent_id NULL) stay roots, so existing threads keep showing.
 function threadedComments(postId) {
@@ -333,15 +344,32 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/notifications') { const rows = db.prepare('SELECT n.*,u.username,u.avatar,u.last_seen FROM notifications n LEFT JOIN users u ON u.id=n.actor_id WHERE n.user_id=? ORDER BY n.created DESC LIMIT 100').all(me.id).map(n => ({ ...n, is_online: isOnline(n) }));
       const unread = rows.filter(n => !n.seen).length;
       db.prepare('UPDATE notifications SET seen=1 WHERE user_id=?').run(me.id); return send(res, 200, { notifications: rows, unread }); }
-    if (p === '/api/messages' && req.method === 'GET') { const rows = db.prepare(`SELECT u.id,u.username,u.avatar,u.name,u.last_seen, (SELECT text FROM messages WHERE (from_id=u.id AND to_id=?) OR (from_id=? AND to_id=u.id) ORDER BY created DESC LIMIT 1) last
-      FROM users u WHERE u.id IN (SELECT from_id FROM messages WHERE to_id=? UNION SELECT to_id FROM messages WHERE from_id=?)`).all(me.id, me.id, me.id, me.id);
-      return send(res, 200, { conversations: rows.map(c => ({ ...c, is_online: isOnline(c) })) }); }
+    if (p === '/api/messages' && req.method === 'GET') { const rows = db.prepare(`SELECT u.id,u.username,u.avatar,u.name,u.last_seen,
+      (SELECT text FROM messages WHERE (from_id=u.id AND to_id=?) OR (from_id=? AND to_id=u.id) ORDER BY created DESC, id DESC LIMIT 1) last,
+      (SELECT post_id FROM messages WHERE (from_id=u.id AND to_id=?) OR (from_id=? AND to_id=u.id) ORDER BY created DESC, id DESC LIMIT 1) last_post_id
+      FROM users u WHERE u.id IN (SELECT from_id FROM messages WHERE to_id=? UNION SELECT to_id FROM messages WHERE from_id=?)`).all(me.id, me.id, me.id, me.id, me.id, me.id);
+      return send(res, 200, { conversations: rows.map(c => { const post = c.last_post_id ? db.prepare('SELECT * FROM posts WHERE id=?').get(c.last_post_id) : null;
+        return { ...c, is_online: isOnline(c), last: c.last_post_id ? (post ? sharePreview(post) : '🔒 Private post') : c.last }; }) }); }
     if (m = p.match(/^\/api\/messages\/([\w.]+)$/)) { const u = db.prepare('SELECT * FROM users WHERE username=?').get(m[1].toLowerCase());
       if (!u) return send(res, 404, { error: 'user not found' });
-      if (req.method === 'GET') return send(res, 200, { user: pub(u), messages: db.prepare('SELECT * FROM messages WHERE (from_id=? AND to_id=?) OR (from_id=? AND to_id=?) ORDER BY created').all(me.id, u.id, u.id, me.id) });
-      const { text } = await json(req); if (!text) return send(res, 400, { error: 'message empty' });
-      const r = db.prepare('INSERT INTO messages(from_id,to_id,text,created) VALUES(?,?,?,?)').run(me.id, u.id, text, now());
-      notify(u.id, me.id, 'message', me.id, me.username + ' sent you a message'); return send(res, 200, { id: r.lastInsertRowid }); }
+      if (req.method === 'GET') return send(res, 200, { user: pub(u), messages: db.prepare('SELECT * FROM messages WHERE (from_id=? AND to_id=?) OR (from_id=? AND to_id=?) ORDER BY created, id').all(me.id, u.id, u.id, me.id).map(x => messageRow(x, me)) });
+      const { text, post_id } = await json(req);
+      const clean = String(text || '').trim().slice(0, 2000);
+      let post = null;
+      if (post_id !== undefined && post_id !== null && post_id !== '') {
+        if (!Number.isInteger(+post_id) || +post_id <= 0) return send(res, 400, { error: 'post galat hai' });
+        post = db.prepare('SELECT * FROM posts WHERE id=?').get(+post_id);
+        if (!post) return send(res, 400, { error: 'post nahi milya' });
+        const postOwner = db.prepare('SELECT * FROM users WHERE id=?').get(post.user_id);
+        if (!postOwner || !canSee(me, postOwner)) return send(res, 400, { error: 'eh post private hai, share nahi ho sakdi' });
+      }
+      if (!clean && !post) return send(res, 400, { error: 'message empty' });
+      const stored = clean || sharePreview(post);
+      const r = db.prepare('INSERT INTO messages(from_id,to_id,text,created,post_id) VALUES(?,?,?,?,?)').run(me.id, u.id, stored, now(), post ? post.id : null);
+      if (post) notify(u.id, me.id, 'share', post.id, me.username + ' ne tuhanu ' + (post.kind === 'reel' ? 'reel' : 'photo') + ' share kiti');
+      else notify(u.id, me.id, 'message', me.id, me.username + ' sent you a message');
+      const msg = db.prepare('SELECT * FROM messages WHERE id=?').get(r.lastInsertRowid);
+      return send(res, 200, { id: r.lastInsertRowid, message: messageRow(msg, me) }); }
     return send(res, 404, { error: 'not found' });
   } catch (e) { console.error(e); return send(res, 500, { error: String(e.message || e) }); }
 });
