@@ -3,7 +3,8 @@
 <style>*{box-sizing:border-box}body{margin:0;background:#000;color:#fff;font-family:system-ui,-apple-system,sans-serif;padding-bottom:92px;-webkit-tap-highlight-color:transparent}
 header{position:sticky;top:0;background:#000;z-index:20;display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #222}
 header img{width:34px;height:34px;border-radius:9px;cursor:pointer}header b{font-size:24px;font-style:italic;color:#f5c542;cursor:pointer}header .sp{flex:1}
-.hicon{font-size:22px;cursor:pointer;padding:4px}
+.hicon{font-size:22px;cursor:pointer;padding:4px;position:relative}
+.notifbadge{position:absolute;top:25px;right:-9px;background:#ff3040;color:#fff;border-radius:999px;padding:2.5px 8px;font-size:12.5px;font-weight:700;line-height:1.25;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.45);z-index:30;pointer-events:none}
 button{background:#262626;color:#fff;border:0;border-radius:10px;padding:9px 14px;font-size:15px;cursor:pointer}button.primary{background:#0095f6}button.gold{background:#f5c542;color:#000;font-weight:700}button:disabled{opacity:.5}
 input,select,textarea{width:100%;background:#1a1a1a;color:#fff;border:1px solid #333;border-radius:10px;padding:12px;margin:6px 0;font-size:16px}
 .backbar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #222;position:sticky;top:55px;background:#000;z-index:15}
@@ -91,7 +92,7 @@ nav span{cursor:pointer;padding:2px 12px;border-radius:10px;opacity:.55}nav span
 .menurow:last-child{border-bottom:0}
 .toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:#262626;color:#fff;padding:10px 18px;border-radius:22px;z-index:80;font-size:14px;box-shadow:0 4px 18px rgba(0,0,0,.5)}
 </style></head><body>
-<header id="topbar"><img src="/logo.png" onclick="go('feed')"><b onclick="go('feed')">Saanjh</b><div class="sp"></div><span class="hicon" onclick="go('notifications')">♡</span><span class="hicon" onclick="go('messages')">✈</span></header>
+<header id="topbar"><img src="/logo.png" onclick="go('feed')"><b onclick="go('feed')">Saanjh</b><div class="sp"></div><span class="hicon" id="notifHeart" onclick="go('notifications')" title="Notifications">♡<span class="notifbadge" id="notifBadge" style="display:none"></span></span><span class="hicon" onclick="go('messages')">✈</span></header>
 <main id="app"><div class="loadwrap"><div class="spinner"></div>Loading…</div></main>
 <nav id="nav" style="display:none"><span data-v="feed" onclick="go('feed')" title="Home">⌂</span><span data-v="reels" onclick="go('reels')" title="Reels">🎬</span><span data-v="create" onclick="go('create')" title="Create">⊞</span><span data-v="explore" onclick="go('explore')" title="Search">⌕</span><span data-v="profile" id="navProfile" onclick="go('profile')" title="Profile">◉</span></nav>
 <div id="overlay"></div>
@@ -155,6 +156,12 @@ function setMusicCat(cat){musicCat=cat;document.querySelectorAll('.chip').forEac
 async function api(path,opt={}){opt.headers={...(opt.headers||{}),...(localStorage.token?{Authorization:'Bearer '+localStorage.token}:{})};
  if(opt.json){opt.headers['Content-Type']='application/json';opt.body=JSON.stringify(opt.json);delete opt.json}
  let r=await fetch(path,opt);if(r.status===401&&localStorage.token){delete localStorage.token;delete opt.headers.Authorization;r=await fetch(path,opt)}const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'error');return d}
+let notifCount=0;
+function setNotifBadge(n){notifCount=Math.max(0,+n||0);const b=$('#notifBadge');if(!b)return;
+ if(notifCount>0){b.textContent='❤️ '+(notifCount>99?'99+':notifCount);b.style.display=''}else{b.textContent='';b.style.display='none'}}
+async function refreshNotifBadge(){if(!me||!localStorage.token){setNotifBadge(0);return}
+ try{const d=await api('/api/notifications/count');setNotifBadge(d.unread)}catch{}}
+setInterval(()=>{if(me&&view!=='notifications'&&!document.hidden)refreshNotifBadge()},30000);
 function avatar(u){return u&&u.avatar?`<img class="avatar" src="${u.avatar}">`:`<span class="avatar">${esc((u?.username||'?')[0].toUpperCase())}</span>`}
 function poster(p){return p.media.includes('-s.mp4')?` poster="${p.media.replace('-s.mp4','.jpg')}"`:''}
 function mediaHtml(p,full=false){const inner=p.kind==='reel'
@@ -182,6 +189,7 @@ function showError(e){$('#app').innerHTML=`<div class="card" style="text-align:c
 async function run(fn){loading();try{await fn()}catch(e){showError(e)}}
 function setNav(){document.querySelectorAll('#nav span').forEach(s=>s.classList.toggle('on',s.dataset.v===view||(view==='user'&&s.dataset.v==='profile')))}
 function go(v,arg,push=true){stopMusic();closeOverlay();const tb=$('#topbar');if(tb)tb.style.display='';view=v;viewArg=arg??null;setNav();window.scrollTo(0,0);
+ if(v!=='notifications')refreshNotifBadge();
  if(push){navDepth++;history.pushState({v,arg:viewArg},'', '#'+v+(viewArg?'/'+encodeURIComponent(viewArg):''));}
  if(!me&&['create','messages','notifications','settings','admin','profile'].includes(v))return auth('login');
  ({feed:()=>run(feed),explore:()=>run(explore),reels:()=>run(reels),create:()=>create(),profile:()=>run(()=>profile(me?.username)),user:()=>run(()=>profile(arg)),
@@ -191,6 +199,7 @@ function goBack(){if(navDepth>0)history.back();else go('feed')}
 window.addEventListener('popstate',e=>{navDepth=Math.max(0,navDepth-1);closeOverlay();const s=e.state;if(s&&s.v)go(s.v,s.arg,false);else go('feed',null,false)});
 function closeOverlay(){$('#overlay').innerHTML='';if(window._storyTimer)clearInterval(window._storyTimer)}
 async function boot(){try{me=(await api('/api/me')).user;lang=me.lang||lang}catch{me=null}
+ refreshNotifBadge();
  $('#nav').style.display=me?'flex':'none';if(me&&me.avatar)$('#navProfile').innerHTML=`<img src="${me.avatar}">`;
  const h=location.hash.replace('#','').split('/');const v=h[0]||'feed';const arg=h[1]?decodeURIComponent(h[1]):null;
  history.replaceState({v,arg},'',location.hash||'#feed');
@@ -399,7 +408,7 @@ async function listUsers(u,kind){const d=await api(`/api/users/${u}/${kind}`);
  $('#app').innerHTML=backBar(kind==='followers'?'Followers':'Following')+
  (d.users.length?d.users.map(x=>`<div class="row" onclick="go('user','${x.username}')">${avatar(x)}<div class="grow"><b>${esc(x.username)}</b><br><span class="muted">${esc(x.name||'')}</span></div></div>`).join('')
  :`<p class="card muted">No ${kind} yet</p>`)}
-async function notifications(){if(!me)return auth('login');const d=await api('/api/notifications');
+async function notifications(){if(!me)return auth('login');const d=await api('/api/notifications');setNotifBadge(0);
  $('#app').innerHTML=backBar('Notifications')+(d.notifications.length?d.notifications.map(n=>`<div class="row" ${n.username?`onclick="go('user','${n.username}')"` :''}>${avatar({username:n.username||'?',avatar:n.avatar})}<div class="grow">${esc(n.text)}${n.type==='follow_request'?`<br><button class="primary" onclick="event.stopPropagation();fr(${n.actor_id},'approve')">Approve</button> <button onclick="event.stopPropagation();fr(${n.actor_id},'reject')">Reject</button>`:''}</div></div>`).join('')
  :'<p class="card muted">No notifications</p>')}
 async function fr(id,a){await api(`/api/follow-requests/${id}/${a}`,{method:'POST'});notifications()}
