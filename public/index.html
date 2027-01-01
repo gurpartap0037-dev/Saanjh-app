@@ -37,7 +37,7 @@ async function api(path,opt={}){opt.headers={...(opt.headers||{}),...(localStora
  if(opt.json){opt.headers['Content-Type']='application/json';opt.body=JSON.stringify(opt.json);delete opt.json}
  const r=await fetch(path,opt);const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'error');return d}
 function avatar(u,size){return u&&u.avatar?`<img class="avatar" src="${u.avatar}">`:`<span class="avatar" style="display:inline-flex;align-items:center;justify-content:center">${esc((u?.username||'?')[0].toUpperCase())}</span>`}
-function mediaHtml(p,cls='media'){return p.kind==='reel'?`<video class="${cls}" src="${p.media}" controls playsinline loop></video>`:`<img class="${cls}" src="${p.media}">`}
+function mediaHtml(p,cls='media'){return p.kind==='reel'?`<video class="${cls}" src="${p.media}#t=0.1" preload="metadata" controls playsinline loop></video>`:`<img class="${cls}" src="${p.media}">`}
 async function boot(){try{me=(await api('/api/me')).user;lang=me.lang||lang}catch{me=null}
  $('#nav').style.display=me?'flex':'none'; if(me&&me.avatar)$('#navProfile').innerHTML=`<img src="${me.avatar}">`;
  if(!me&&!['feed','explore','reels','user'].includes(view))return auth(); go(view)}
@@ -48,7 +48,14 @@ function auth(mode='create'){$('#app').innerHTML=`<div class="auth"><img class="
  <input id="u" placeholder="${t('username')}">${mode==='create'?`<input id="n" placeholder="${t('name')}"><select id="c"><option>Hong Kong</option><option>India</option><option>Canada</option><option>China</option><option>United Kingdom</option><option>United States</option><option>Australia</option><option>Pakistan</option><option>Other</option></select>`:''}
  <input id="pw" type="password" placeholder="${t('password')}"><p class="err" id="e"></p>
  <button class="primary" style="width:100%" onclick="doAuth('${mode}')">${mode==='create'?t('create'):t('login')}</button>
- <p><a href="#" onclick="view='feed';boot();return false" style="color:#aaa">${t('browse')}</a></p></div>`}
+ <p><a href="#" onclick="view='feed';boot();return false" style="color:#aaa">${t('browse')}</a></p>
+ <p><a href="#" onclick="ownerSetup();return false" style="color:#666;font-size:13px">Owner setup</a></p></div>`}
+function ownerSetup(){$('#app').innerHTML=`<div class="auth"><img class="logo" src="/logo.png"><h1 style="color:#f5c542;font-style:italic">Saanjh</h1><p>Owner password set karo</p>
+ <input id="oc" placeholder="Setup code"><input id="opw" type="password" placeholder="New password"><p class="err" id="e"></p>
+ <button class="primary" style="width:100%" onclick="doOwnerSetup()">Set password</button>
+ <p><a href="#" onclick="auth('login');return false" style="color:#aaa">Back to login</a></p></div>`}
+async function doOwnerSetup(){try{const d=await api('/api/owner-setup',{method:'POST',json:{code:$('#oc').value.trim(),password:$('#opw').value}});
+ localStorage.token=d.token;me=d.user;view='profile';boot()}catch(e){$('#e').textContent=e.message}}
 async function doAuth(mode){try{const d=await api('/api/'+(mode==='create'?'signup':'login'),{method:'POST',json:{username:$('#u').value.trim(),name:$('#n')?.value,password:$('#pw').value,country:$('#c')?.value,lang}});
  localStorage.token=d.token;me=d.user;lang=me.lang||lang;view='feed';boot()}catch(e){$('#e').textContent=e.message}}
 async function feed(){const d=await api('/api/feed');
