@@ -23,6 +23,8 @@ nav{position:fixed;bottom:0;left:0;right:0;background:#000;border-top:1px solid 
 nav span{cursor:pointer;padding:2px 12px;border-radius:10px;opacity:.55}nav span.on{opacity:1;color:#f5c542}nav img{width:28px;height:28px;border-radius:50%;object-fit:cover;display:block}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}.gitem{position:relative;cursor:pointer;background:#111}.gitem img,.gitem video{width:100%;aspect-ratio:1;object-fit:cover;display:block}
 .gitem .ric{position:absolute;top:6px;right:8px;font-size:16px;text-shadow:0 1px 4px #000}
+.gitem img,.gitem video{pointer-events:none}
+.post.full .mediawrap img.media,.post.full .mediawrap video{height:calc(100dvh - 320px);min-height:52dvh;max-height:none;object-fit:cover}
 .profile{padding:16px}.prow{display:flex;align-items:center;gap:22px}.counts{display:flex;gap:10px;text-align:center;flex:1;justify-content:space-around}
 .counts>div{cursor:pointer;padding:4px 8px}.counts b{display:block;font-size:18px}
 .tabs{display:flex;justify-content:space-around;border-top:1px solid #222}.tabs span{padding:11px 22px;font-size:20px;cursor:pointer;opacity:.5;border-top:2px solid transparent;margin-top:-1px}.tabs span.on{opacity:1;border-top-color:#fff}
@@ -73,19 +75,21 @@ async function api(path,opt={}){opt.headers={...(opt.headers||{}),...(localStora
  let r=await fetch(path,opt);if(r.status===401&&localStorage.token){delete localStorage.token;delete opt.headers.Authorization;r=await fetch(path,opt)}const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'error');return d}
 function avatar(u){return u&&u.avatar?`<img class="avatar" src="${u.avatar}">`:`<span class="avatar">${esc((u?.username||'?')[0].toUpperCase())}</span>`}
 function poster(p){return p.media.includes('-s.mp4')?` poster="${p.media.replace('-s.mp4','.jpg')}"`:''}
-function mediaHtml(p){const inner=p.kind==='reel'
+function mediaHtml(p,full=false){const inner=p.kind==='reel'
  ?`<video src="${p.media}#t=0.1" preload="metadata"${poster(p)} playsinline loop muted></video><span class="soundbtn" onclick="event.stopPropagation();toggleSound(this)">🔇</span>`
  :`<img class="media" src="${p.media}">`;
- return `<div class="mediawrap" onclick="tapMedia(event,${p.id})"><div class="bigheart">❤️</div>${inner}</div>`}
+ return `<div class="mediawrap" onclick="tapMedia(event,${p.id},${full?1:0})"><div class="bigheart">❤️</div>${inner}</div>`}
 function musicHtml(p){return p.music?`<audio src="/music/${p.music}.mp3" loop preload="none"></audio><div class="caption muted">🎵 ${musicName(p.music)}</div>`:''}
-function toggleSound(btn){const box=btn.closest('.post,.reel,.mediawrap');const v=box.querySelector('video');if(!v)return;
- v.muted=!v.muted;btn.textContent=v.muted?'🔇':'🔊';if(!v.muted)v.play().catch(()=>{})}
-function tapMedia(ev,id){const wrap=ev.currentTarget;const now=Date.now();
+function toggleSound(btn){const box=btn.closest('.post,.reel')||btn.closest('.mediawrap');const v=box.querySelector('video');if(!v)return;
+ const a=box.querySelector('audio');v.muted=!v.muted;btn.textContent=v.muted?'🔇':'🔊';
+ if(!v.muted){if(a)a.pause();v.play().catch(()=>{})}else if(a&&!v.paused)a.play().catch(()=>{})}
+function tapMedia(ev,id,full=0){const wrap=ev.currentTarget;const now=Date.now();
  if(now-(lastTap[id]||0)<320){lastTap[id]=0;const h=wrap.querySelector('.bigheart');h.classList.remove('pop');void h.offsetWidth;h.classList.add('pop');
   const post=wrap.closest('.post,.reel');const likeEl=post?post.querySelector('[data-like]'):null;
   if(me&&likeEl&&likeEl.dataset.liked!=='1')likePost(id,likeEl);return}
  lastTap[id]=now;
  setTimeout(()=>{if(lastTap[id]!==now)return;lastTap[id]=0;
+  if(!full){go('post',id);return}
   const box=wrap.closest('.post,.reel')||wrap;const v=wrap.querySelector('video');const a=box.querySelector('audio');
   if(v){if(a){v.muted=true;if(v.paused){v.play().catch(()=>{});a.play().catch(()=>{})}else{v.pause();a.pause()}}
    else if(v.paused)v.play().catch(()=>{});else v.pause()}
@@ -147,12 +151,18 @@ function openStory(userId){const items=feedStories.filter(s=>s.user_id===userId)
   window._storyTimer=setInterval(()=>{w+=2;if(bar)bar.style.width=w+'%';if(w>=100)nextStory()},100)};
  window.nextStory=()=>{i++;if(i>=items.length){closeOverlay();return}show()};
  window.prevStory=()=>{i=Math.max(0,i-1);show()};show()}
-function postHtml(p){return `<article class="post"><div class="head" onclick="go('user','${p.user.username}')">${avatar(p.user)}<b>${esc(p.user.username)}</b><span class="muted">${esc(p.user.country||'')}</span></div>
- ${mediaHtml(p)}${musicHtml(p)}
+function postHtml(p,full=false){return `<article class="post${full?' full':''}"><div class="head" onclick="go('user','${p.user.username}')">${avatar(p.user)}<b>${esc(p.user.username)}</b><span class="muted">${esc(p.user.country||'')}</span></div>
+ ${mediaHtml(p,full)}${musicHtml(p)}
  <div class="actions"><span data-like data-liked="${p.liked?1:0}" onclick="likePost(${p.id},this)">${p.liked?'❤️':'♡'}</span><span onclick="openComments(${p.id})">💬</span><span onclick="sharePost(${p.id})">✈</span><span style="margin-left:auto" onclick="savePost(${p.id},this)">${p.saved?'🔖':'♡'}</span></div>
  <div class="caption"><b data-likecount="${p.id}">${p.likes} likes</b><br><b onclick="go('user','${p.user.username}')" style="cursor:pointer">${esc(p.user.username)}</b> ${esc(p.caption)}<br><span class="muted" onclick="openComments(${p.id})" style="cursor:pointer">View all ${p.comments} comments</span><div id="c${p.id}"></div></div></article>`}
 async function postView(id){const d=await api('/api/posts/'+id);
- $('#app').innerHTML=backBar('Post')+postHtml(d.post);observePosts('.post');openComments(id,true)}
+ $('#app').innerHTML=backBar(d.post.kind==='reel'?'Reel':'Post')+postHtml(d.post,true);
+ const post=$('.post.full'),v=post.querySelector('video'),a=post.querySelector('audio'),btn=post.querySelector('.soundbtn');
+ if(v){if(a){v.muted=true;v.play().catch(()=>{});a.play().catch(()=>{})}
+  else{v.muted=false;if(btn)btn.textContent='🔊';
+   v.play().catch(()=>{v.muted=true;if(btn)btn.textContent='🔇';v.play().catch(()=>{})})}}
+ else if(a)a.play().catch(()=>{});
+ openComments(id,true)}
 function gridHtml(posts){return `<div class="grid">${posts.map(p=>`<div class="gitem" onclick="go('post',${p.id})">${p.kind==='reel'?`<video src="${p.media}#t=0.1" preload="metadata"${poster(p)} muted playsinline></video><span class="ric">🎬</span>`:`<img src="${p.media}">`}</div>`).join('')}</div>`}
 async function likePost(id,el){if(!me)return auth('login');try{const d=await api(`/api/posts/${id}/like`,{method:'POST'});
  el.textContent=d.post.liked?'❤️':'♡';el.dataset.liked=d.post.liked?1:0;
@@ -176,7 +186,7 @@ async function addComment(id,inline){const inp=$(`#ci${id}`);const text=inp.valu
  try{await api(`/api/posts/${id}/comments`,{method:'POST',json:{text}});openComments(id,inline)}catch(e){toast(e.message);inp.disabled=false}}
 async function reels(){const d=await api('/api/reels');
  $('#app').innerHTML=d.posts.length?`<div class="reelwrap">${d.posts.map(p=>`<div class="reel">
-  <div class="mediawrap" style="height:100%" onclick="tapMedia(event,${p.id})"><div class="bigheart">❤️</div><video src="${p.media}" loop playsinline ${p.music?'muted':''} preload="metadata"${poster(p)} style="height:100%"></video><span class="soundbtn" style="bottom:96px" onclick="event.stopPropagation();toggleSound(this)">${p.music?'🔇':'🔇'}</span></div>
+  <div class="mediawrap" style="height:100%" onclick="tapMedia(event,${p.id},1)"><div class="bigheart">❤️</div><video src="${p.media}" loop playsinline ${p.music?'muted':''} preload="metadata"${poster(p)} style="height:100%"></video><span class="soundbtn" style="bottom:96px" onclick="event.stopPropagation();toggleSound(this)">${p.music?'🔇':'🔇'}</span></div>
   ${p.music?`<audio src="/music/${p.music}.mp3" loop preload="none"></audio>`:''}
   <div class="info"><b onclick="go('user','${p.user.username}')" style="cursor:pointer">@${esc(p.user.username)}</b><br>${esc(p.caption)}${p.music?'<br>🎵 '+musicName(p.music):''}</div>
   <div class="rail"><div><span data-like data-liked="${p.liked?1:0}" onclick="likePost(${p.id},this)">${p.liked?'❤️':'♡'}</span><small data-reellikecount="${p.id}">${p.likes}</small></div>
