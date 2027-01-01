@@ -19,7 +19,8 @@ CREATE TABLE IF NOT EXISTS comments(id INTEGER PRIMARY KEY, post_id INTEGER, use
 CREATE TABLE IF NOT EXISTS follows(follower INTEGER, following INTEGER, PRIMARY KEY(follower,following));
 CREATE TABLE IF NOT EXISTS follow_requests(follower INTEGER, following INTEGER, PRIMARY KEY(follower,following));
 CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, from_id INTEGER, to_id INTEGER, text TEXT, created INTEGER);
-CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY, user_id INTEGER, actor_id INTEGER, type TEXT, ref_id INTEGER, text TEXT, seen INTEGER DEFAULT 0, created INTEGER);`);
+CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY, user_id INTEGER, actor_id INTEGER, type TEXT, ref_id INTEGER, text TEXT, seen INTEGER DEFAULT 0, created INTEGER);
+CREATE TABLE IF NOT EXISTS story_views(story_id INTEGER, user_id INTEGER, created INTEGER, PRIMARY KEY(story_id,user_id));`);
 const MUSIC = ['bhangra-beat','dhol-dhamaka','tumbi-tune','punjabi-party','romantic-slow','comedy-fun','bhangra-night','dhol-wedding','shagun-celebration','romantic-rain','sad-dil','sad-piano','party-bass','comedy-bounce','travel-road','boss-attitude','shanti-calm','birthday-party'];
 if (!db.prepare('PRAGMA table_info(posts)').all().some(c => c.name === 'music')) db.exec("ALTER TABLE posts ADD COLUMN music TEXT DEFAULT ''");
 if (!db.prepare('PRAGMA table_info(posts)').all().some(c => c.name === 'music_name')) db.exec("ALTER TABLE posts ADD COLUMN music_name TEXT DEFAULT ''");
@@ -179,7 +180,9 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/me') { if (!me) return send(res, 401, { error: 'login first' }); return send(res, 200, { user: pub(me) }); }
     if (p === '/api/feed') { const rows = db.prepare('SELECT * FROM posts ORDER BY created DESC LIMIT 100').all()
       .filter(r => canSee(me, db.prepare('SELECT * FROM users WHERE id=?').get(r.user_id)));
-      const stories = db.prepare('SELECT s.*,u.username,u.avatar FROM stories s JOIN users u ON u.id=s.user_id WHERE s.created>? ORDER BY s.created DESC').all(now() - 864e5);
+      const stories = db.prepare('SELECT s.*,u.username,u.avatar,u.privacy FROM stories s JOIN users u ON u.id=s.user_id WHERE s.created>? ORDER BY s.created DESC').all(now() - 864e5)
+        .filter(s => canSee(me, { id: s.user_id, privacy: s.privacy }))
+        .map(({ privacy, ...s }) => ({ ...s, seen: me ? !!db.prepare('SELECT 1 FROM story_views WHERE story_id=? AND user_id=?').get(s.id, me.id) : false }));
       return send(res, 200, { posts: rows.map(r => postRow(r, me)), stories }); }
     if (p === '/api/reels') { const rows = db.prepare("SELECT * FROM posts WHERE kind='reel' ORDER BY created DESC LIMIT 100").all()
       .filter(r => canSee(me, db.prepare('SELECT * FROM users WHERE id=?').get(r.user_id))); return send(res, 200, { posts: rows.map(r => postRow(r, me)) }); }
@@ -217,6 +220,12 @@ const server = http.createServer(async (req, res) => {
         totalPosts: db.prepare('SELECT COUNT(*) c FROM posts').get().c,
         totalReels: db.prepare("SELECT COUNT(*) c FROM posts WHERE kind='reel'").get().c,
         users }); }
+    if ((m = p.match(/^\/api\/stories\/(\d+)\/seen$/)) && req.method === 'POST') { const story = db.prepare('SELECT * FROM stories WHERE id=?').get(+m[1]);
+      if (!story) return send(res, 404, { error: 'story not found' });
+      const owner = db.prepare('SELECT * FROM users WHERE id=?').get(story.user_id);
+      if (!owner || !canSee(me, owner)) return send(res, 403, { error: 'private account' });
+      db.prepare('INSERT OR IGNORE INTO story_views VALUES(?,?,?)').run(story.id, me.id, now());
+      return send(res, 200, { ok: true, seen: true }); }
     if (p === '/api/songs' && req.method === 'GET') { const q = (url.searchParams.get('q') || '').trim().slice(0, 60);
       const songs = await onlineSongs(q);
       return send(res, 200, { songs, jamendo: !!process.env.JAMENDO_CLIENT_ID,
