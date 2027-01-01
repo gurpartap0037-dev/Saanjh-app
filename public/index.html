@@ -123,6 +123,10 @@ hi:{login:'लॉग इन',create:'प्रोफ़ाइल बनाएं
 let lang=localStorage.lang||'en', me=null, view='feed', viewArg=null, profileUser=null, profilePosts=[], profileTab='grid', feedStories=[], lastTap={};
 const MUSIC=[['bhangra-beat','Nachda Punjab','Bhangra','Saanjh Beats'],['dhol-dhamaka','Dhol Dhamaka','Bhangra','Dhol House'],['tumbi-tune','Tumbi Wali Gal','Bhangra','Tumbi Works'],['bhangra-night','Raat Bhangra','Bhangra','Saanjh Beats'],['punjabi-party','Party Punjab Di','Party','Punjab Studio'],['party-bass','Bass Vajda','Party','Saanjh Music'],['romantic-slow','Dil Di Gal','Romantic','Punjab Waves'],['romantic-rain','Meenh Te Tu','Romantic','Saanjh Music'],['comedy-fun','Hass Hass Ke','Comedy','Saanjh Comedy'],['comedy-bounce','Full Masti','Comedy','Saanjh Comedy'],['sad-dil','Tutya Dil','Sad','Punjab Waves'],['sad-piano','Yaadan','Sad','Saanjh Piano'],['dhol-wedding','Viah Wala Dhol','Wedding','Dhol House'],['shagun-celebration','Shagun Di Raat','Wedding','Punjab Studio'],['travel-road','Safar Punjab Da','Travel','Punjab Waves'],['boss-attitude','Boss Entry','Attitude','Saanjh Beats'],['shanti-calm','Shanti Subah','Calm','Saanjh Calm'],['birthday-party','Janamdin Mubarak','Birthday','Punjab Studio']];
 const MUSIC_CATS=['All','Bhangra','Romantic','Party','Comedy','Sad','Wedding','Travel','Attitude','Calm','Birthday'];
+const COUNTRIES=['India','Hong Kong','Canada','China','United Kingdom','United States','Australia','Pakistan','Other'];
+// No preselected country: placeholder first (value ''), user must choose. A stored country outside the list is kept as its own option so saving never wipes it.
+function countryOptions(sel=''){const list=sel&&!COUNTRIES.includes(sel)?[sel,...COUNTRIES]:COUNTRIES;
+ return `<option value="" ${sel?'':'selected'}>Country choose karo 🌍</option>`+list.map(c=>`<option ${c===sel?'selected':''}>${esc(c)}</option>`).join('')}
 const musicName=id=>{const m=MUSIC.find(x=>x[0]===id);return m?m[1]+' • '+m[3]:''};
 const isCustomMusic=p=>!!(p&&p.music&&(p.music.startsWith('/uploads/')||p.music.startsWith('https://')));
 const onlineSrc=u=>'/api/song-stream?u='+encodeURIComponent(u);
@@ -227,7 +231,7 @@ async function boot(){try{me=(await api('/api/me')).user;lang=me.lang||lang}catc
 function auth(mode='create'){$('#app').innerHTML=`<div class="auth"><img class="logo" src="/logo.png"><h1 style="color:#f5c542;font-style:italic">Saanjh</h1><p>${t('tagline')}</p>
  <select onchange="lang=this.value;localStorage.lang=lang;auth('${mode}')">${['en','pa','zh','hi'].map(l=>`<option ${l===lang?'selected':''} value="${l}">${{en:'🌐 English',pa:'🌐 Punjabi',zh:'🌐 中文',hi:'🌐 हिन्दी'}[l]}</option>`).join('')}</select>
  <div style="display:flex;gap:8px"><button class="${mode==='create'?'gold':''}" style="flex:1" onclick="auth('create')">${t('create')}</button><button class="${mode==='login'?'gold':''}" style="flex:1" onclick="auth('login')">${t('login')}</button></div>
- <input id="u" placeholder="${t('username')}">${mode==='create'?`<input id="n" placeholder="${t('name')}"><select id="c"><option>Hong Kong</option><option>India</option><option>Canada</option><option>China</option><option>United Kingdom</option><option>United States</option><option>Australia</option><option>Pakistan</option><option>Other</option></select>`:''}
+ <input id="u" placeholder="${t('username')}">${mode==='create'?`<input id="n" placeholder="${t('name')}"><select id="c">${countryOptions()}</select>`:''}
  <input id="pw" type="password" placeholder="${t('password')}" onkeydown="if(event.key==='Enter')doAuth('${mode}')"><p class="err" id="e"></p>
  <button class="primary" style="width:100%" onclick="doAuth('${mode}')">${mode==='create'?t('create'):t('login')}</button>
  <p><a href="#" onclick="go('feed');return false" style="color:#aaa">${t('browse')}</a></p>
@@ -238,7 +242,8 @@ function ownerSetup(){$('#app').innerHTML=`<div class="auth"><img class="logo" s
  <p><a href="#" onclick="auth('login');return false" style="color:#aaa">Back to login</a></p></div>`}
 async function doOwnerSetup(){try{const d=await api('/api/owner-setup',{method:'POST',json:{code:$('#oc').value.trim(),password:$('#opw').value}});
  localStorage.token=d.token;me=d.user;view='profile';boot()}catch(e){$('#e').textContent=e.message}}
-async function doAuth(mode){try{const d=await api('/api/'+(mode==='create'?'signup':'login'),{method:'POST',json:{username:$('#u').value.trim(),name:$('#n')?.value,password:$('#pw').value,country:$('#c')?.value,lang}});
+async function doAuth(mode){if(mode==='create'&&!$('#c')?.value){$('#e').textContent='Country choose karo ji 🌍';$('#c')?.focus();return}
+ try{const d=await api('/api/'+(mode==='create'?'signup':'login'),{method:'POST',json:{username:$('#u').value.trim(),name:$('#n')?.value,password:$('#pw').value,country:$('#c')?.value,lang}});
  localStorage.token=d.token;me=d.user;lang=me.lang||lang;view='feed';boot()}catch(e){$('#e').textContent=e.message}}
 function observePosts(sel){const io=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target.querySelector('video'),a=e.target.querySelector('audio');
  if(e.isIntersecting){if(v)v.play().catch(()=>{});if(a)a.play().catch(()=>{})}else{if(v)v.pause();if(a)a.pause()}}),{threshold:.5});
@@ -300,7 +305,7 @@ function openStory(userId){const groups=storyGroups();
  window.prevStory=()=>{i--;
   if(i<0){if(gi>0){gi--;i=ordered[gi].items.length-1}else i=0}show()};
  show()}
-function postHtml(p,full=false){return `<article class="post${full?' full':''}"><div class="head" onclick="go('user','${p.user.username}')">${avatar(p.user)}<b>${esc(p.user.username)}</b><span class="muted">${esc(p.user.country||'')}</span></div>
+function postHtml(p,full=false){return `<article class="post${full?' full':''}"><div class="head" onclick="go('user','${p.user.username}')">${avatar(p.user)}<b>${esc(p.user.username)}</b>${p.user.country?`<span class="muted">${esc(p.user.country)}</span>`:''}</div>
  ${mediaHtml(p,full)}${musicHtml(p)}
  <div class="actions"><span data-like data-liked="${p.liked?1:0}" onclick="likePost(${p.id},this)">${p.liked?'❤️':'♡'}</span><span onclick="openComments(${p.id})">💬</span><span onclick="sharePost(${p.id})">✈</span><span style="margin-left:auto" onclick="savePost(${p.id},this)">${p.saved?'🔖':'♡'}</span></div>
  <div class="caption"><b data-likecount="${p.id}">${p.likes} likes</b><br><b onclick="go('user','${p.user.username}')" style="cursor:pointer">${esc(p.user.username)}</b> ${esc(p.caption)}<br><span class="muted" data-commentcount="${p.id}" data-ccfmt="label" onclick="openComments(${p.id})" style="cursor:pointer">View all ${p.comments} comments</span><div id="c${p.id}"></div></div></article>`}
@@ -377,7 +382,7 @@ async function explore(){const q=viewArg||'';
 let exploreSeq=0;
 async function doExplore(q){const seq=++exploreSeq;const d=await api('/api/explore?q='+encodeURIComponent(q));
  if(seq!==exploreSeq||!$('#res'))return;
- $('#res').innerHTML=(d.users.length?d.users.map(u=>`<div class="row">${avatar(u)}<div class="grow" onclick="go('user','${u.username}')"><b>${esc(u.username)}</b><br><span class="muted">${esc(u.name||'')} · ${esc(u.country||'')}</span></div>${me&&me.username!==u.username?`<button class="${u.following?'':'primary'}" onclick="followExplore('${u.username}',this)">${u.following?'Following':u.requested?'Requested':t('follow')}</button>`:''}</div>`).join(''):'<p class="muted">No people found</p>')+
+ $('#res').innerHTML=(d.users.length?d.users.map(u=>`<div class="row">${avatar(u)}<div class="grow" onclick="go('user','${u.username}')"><b>${esc(u.username)}</b><br><span class="muted">${esc(u.name||'')}${u.country?' · '+esc(u.country):''}</span></div>${me&&me.username!==u.username?`<button class="${u.following?'':'primary'}" onclick="followExplore('${u.username}',this)">${u.following?'Following':u.requested?'Requested':t('follow')}</button>`:''}</div>`).join(''):'<p class="muted">No people found</p>')+
  (d.posts.length?gridHtml(d.posts):'')}
 async function followExplore(u,btn){if(!me)return auth('login');btn.disabled=true;
  try{const d=await api(`/api/users/${u}/follow`,{method:'POST'});
@@ -512,7 +517,7 @@ async function admin(){if(!me)return auth('login');if(!me.is_owner)return go('pr
  <div style="text-align:center;padding:10px 0"><div style="font-size:56px;font-weight:800;color:#f5c542;line-height:1">${d.totalUsers}</div><div class="muted">Total users · kul lok</div></div>
  <div style="display:flex;gap:8px;text-align:center"><div style="flex:1"><b style="font-size:24px">${d.totalPosts}</b><br><span class="muted">Posts</span></div><div style="flex:1"><b style="font-size:24px">${d.totalReels}</b><br><span class="muted">Reels</span></div></div></div>
  <h3 class="card">Users (${d.users.length})</h3>`+
- d.users.map(u=>`<div class="row" onclick="go('user','${u.username}')">${avatar(u)}<div class="grow"><b>${esc(u.username)}${u.is_owner?' 👑':''}</b><br><span class="muted">${esc(u.name||'')} · ${esc(u.country||'')}</span><br><span class="muted">${u.posts} posts · ${u.followers} followers${u.joined?' · joined '+new Date(u.joined).toLocaleDateString():''}</span></div></div>`).join('')}
+ d.users.map(u=>`<div class="row" onclick="go('user','${u.username}')">${avatar(u)}<div class="grow"><b>${esc(u.username)}${u.is_owner?' 👑':''}</b><br><span class="muted">${esc(u.name||'')}${u.country?' · '+esc(u.country):''}</span><br><span class="muted">${u.posts} posts · ${u.followers} followers${u.joined?' · joined '+new Date(u.joined).toLocaleDateString():''}</span></div></div>`).join('')}
 function settings(){if(!me)return auth('login');
  $('#app').innerHTML=backBar(t('settings'))+`<div class="card">
  ${me.is_owner?`<button class="gold" style="width:100%" onclick="go('admin')">👑 Owner</button>`:''}
@@ -520,7 +525,7 @@ function settings(){if(!me)return auth('login');
  <button style="margin-top:8px" onclick="document.querySelector('#sphoto').click()">Change photo</button>
  <input id="sphoto" type="file" accept="image/*" hidden onchange="uploadPhoto(this)"></div>
  <label>Name<input id="sn" value="${esc(me.name||'')}"></label><label>Bio<textarea id="sb">${esc(me.bio||'')}</textarea></label>
- <label>Country<input id="sc" value="${esc(me.country||'')}"></label>
+ <label>Country<select id="sc">${countryOptions(me.country||'')}</select></label>
  <label>Language<select id="sl">${['en','pa','zh','hi'].map(l=>`<option ${l===me.lang?'selected':''} value="${l}">${{en:'English',pa:'Punjabi',zh:'中文',hi:'हिन्दी'}[l]}</option>`).join('')}</select></label>
  <label>Privacy<select id="sp"><option value="public" ${me.privacy!=='private'?'selected':''}>Public</option><option value="private" ${me.privacy==='private'?'selected':''}>Private</option></select></label>
  <button class="primary" style="width:100%" onclick="saveSettings()">Save</button>
