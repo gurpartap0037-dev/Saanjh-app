@@ -101,7 +101,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/reels') { const rows = db.prepare("SELECT * FROM posts WHERE kind='reel' ORDER BY created DESC LIMIT 100").all()
       .filter(r => canSee(me, db.prepare('SELECT * FROM users WHERE id=?').get(r.user_id))); return send(res, 200, { posts: rows.map(r => postRow(r, me)) }); }
     if (p === '/api/explore') { const q = '%' + (url.searchParams.get('q') || '') + '%';
-      const users = db.prepare('SELECT * FROM users WHERE username LIKE ? OR name LIKE ? LIMIT 30').all(q, q).map(pub);
+      const users = db.prepare('SELECT * FROM users WHERE username LIKE ? OR name LIKE ? LIMIT 30').all(q, q).map(u=>({...pub(u),following:me?!!db.prepare('SELECT 1 FROM follows WHERE follower=? AND following=?').get(me.id,u.id):false,requested:me?!!db.prepare('SELECT 1 FROM follow_requests WHERE follower=? AND following=?').get(me.id,u.id):false}));
       const posts = db.prepare('SELECT * FROM posts WHERE caption LIKE ? ORDER BY created DESC LIMIT 60').all(q)
         .filter(r => canSee(me, db.prepare('SELECT * FROM users WHERE id=?').get(r.user_id))).map(r => postRow(r, me));
       return send(res, 200, { users, posts }); }
@@ -118,6 +118,11 @@ const server = http.createServer(async (req, res) => {
       const rows = m[2] === 'followers' ? db.prepare('SELECT u.* FROM follows f JOIN users u ON u.id=f.follower WHERE f.following=?').all(u.id)
         : db.prepare('SELECT u.* FROM follows f JOIN users u ON u.id=f.following WHERE f.follower=?').all(u.id);
       return send(res, 200, { users: rows.map(pub) }); }
+    if (m = p.match(/^\/api\/posts\/(\d+)$/)) { const post = db.prepare('SELECT * FROM posts WHERE id=?').get(+m[1]); if (!post) return send(res, 404, { error: 'post not found' });
+      const owner = db.prepare('SELECT * FROM users WHERE id=?').get(post.user_id); if (!canSee(me, owner)) return send(res, 403, { error: 'private account' });
+      return send(res, 200, { post: postRow(post, me) }); }
+    if ((m = p.match(/^\/api\/posts\/(\d+)\/comments$/)) && req.method === 'GET') { const post = db.prepare('SELECT * FROM posts WHERE id=?').get(+m[1]); if (!post) return send(res, 404, { error: 'post not found' });
+      return send(res, 200, { comments: db.prepare('SELECT c.*,u.username,u.avatar FROM comments c JOIN users u ON u.id=c.user_id WHERE c.post_id=? ORDER BY c.created').all(post.id) }); }
     // auth required below
     if (!me) return send(res, 401, { error: 'login first' });
     if (p === '/api/admin/stats' && req.method === 'GET') { if (!me.is_owner) return send(res, 403, { error: 'owner only' });
