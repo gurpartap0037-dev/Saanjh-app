@@ -22,6 +22,11 @@ input,select,textarea{width:100%;background:#1a1a1a;color:#fff;border:1px solid 
 .ring img,.ring .letter{width:100%;height:100%;border-radius:50%;object-fit:cover;background:#333;display:flex;align-items:center;justify-content:center;font-size:24px;border:2px solid #000}
 .post{border-bottom:1px solid #222;padding-bottom:12px}.post .head{display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer}
 .avatar{width:38px;height:38px;border-radius:50%;object-fit:cover;background:#333;flex:none}
+.avwrap{position:relative;display:inline-flex;flex:none;line-height:0}
+.ondot{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:#31d158;border:2.5px solid #000;z-index:3;pointer-events:none}
+.ondot.big{width:21px;height:21px;right:3px;bottom:3px;border-width:3.5px}
+.ondot.storydot{width:17px;height:17px;right:2px;bottom:2px;border-width:3px}
+.onlinetxt{color:#31d158;font-weight:600;font-size:13.5px}
 span.avatar{display:inline-flex;align-items:center;justify-content:center}
 .mediawrap{position:relative;background:#111}.mediawrap img.media,.mediawrap video{width:100%;max-height:78vh;object-fit:cover;background:#111;display:block}
 .soundbtn{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.6);border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:17px;cursor:pointer;z-index:3}
@@ -185,7 +190,23 @@ function setNotifBadge(n){notifCount=Math.max(0,+n||0);const b=$('#notifBadge');
 async function refreshNotifBadge(){if(!me||!localStorage.token){setNotifBadge(0);return}
  try{const d=await api('/api/notifications/count');setNotifBadge(d.unread)}catch{}}
 setInterval(()=>{if(me&&view!=='notifications'&&!document.hidden)refreshNotifBadge()},30000);
-function avatar(u){return u&&u.avatar?`<img class="avatar" src="${u.avatar}">`:`<span class="avatar">${esc((u?.username||'?')[0].toUpperCase())}</span>`}
+function avatar(u){const inner=u&&u.avatar?`<img class="avatar" src="${u.avatar}">`:`<span class="avatar">${esc((u?.username||'?')[0].toUpperCase())}</span>`;
+ return `<span class="avwrap" data-presence="${esc(u?.username||'')}">${inner}${u&&u.is_online?'<span class="ondot" title="Online"></span>':''}</span>`}
+function onlineTxt(u){return `<span class="onlinetxt" data-presence-text="${esc(u?.username||'')}"${u&&u.is_online?'':' style="display:none"'}>● Online</span>`}
+// Presence: heartbeat every 30s while logged in + refresh green dots in place (no re-render, videos keep playing)
+async function refreshPresence(){if(document.hidden)return;
+ const names=[...new Set([...document.querySelectorAll('[data-presence],[data-presence-text]')].map(el=>el.dataset.presence||el.dataset.presenceText).filter(Boolean))];
+ try{const d=await api('/api/presence',{method:'POST',json:{usernames:names}});
+  if(me){me.is_online=true;me.last_seen=d.last_seen}
+  const st=d.users||{};
+  document.querySelectorAll('[data-presence]').forEach(el=>{const u=st[el.dataset.presence];if(!u)return;
+   let dot=el.querySelector(':scope > .ondot');
+   if(u.is_online&&!dot){dot=document.createElement('span');dot.className='ondot'+(el.classList.contains('pavatar')?' big':el.classList.contains('storywrap')?' storydot':'');dot.title='Online';el.appendChild(dot)}
+   else if(!u.is_online&&dot)dot.remove()});
+  document.querySelectorAll('[data-presence-text]').forEach(el=>{const u=st[el.dataset.presenceText];if(u)el.style.display=u.is_online?'':'none'});
+ }catch{}}
+setInterval(refreshPresence,30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPresence()});
 function poster(p){return p.media.includes('-s.mp4')?` poster="${p.media.replace('-s.mp4','.jpg')}"`:''}
 function mediaHtml(p,full=false){const inner=p.kind==='reel'
  ?`<video src="${p.media}#t=0.1" preload="metadata"${poster(p)} playsinline loop muted></video><span class="soundbtn" onclick="event.stopPropagation();toggleSound(this)">🔇</span>`
@@ -222,7 +243,7 @@ function goBack(){if(navDepth>0)history.back();else go('feed')}
 window.addEventListener('popstate',e=>{navDepth=Math.max(0,navDepth-1);closeOverlay();const s=e.state;if(s&&s.v)go(s.v,s.arg,false);else go('feed',null,false)});
 function closeOverlay(){$('#overlay').innerHTML='';if(window._storyTimer)clearInterval(window._storyTimer)}
 async function boot(){try{me=(await api('/api/me')).user;lang=me.lang||lang}catch{me=null}
- refreshNotifBadge();
+ refreshNotifBadge();refreshPresence();
  $('#nav').style.display=me?'flex':'none';if(me&&me.avatar)$('#navProfile').innerHTML=`<img src="${me.avatar}">`;
  const h=location.hash.replace('#','').split('/');const v=h[0]||'feed';const arg=h[1]?decodeURIComponent(h[1]):null;
  history.replaceState({v,arg},'',location.hash||'#feed');
@@ -252,11 +273,11 @@ function storyGroups(){const byUser={};
  for(const st of feedStories){(byUser[st.user_id]??=[]).push(st)}
  return Object.values(byUser).map(items=>{items.sort((a,b)=>a.created-b.created);
   const last=items[items.length-1];
-  return{user_id:last.user_id,username:last.username,avatar:last.avatar,items,latest:last.created,
+  return{user_id:last.user_id,username:last.username,avatar:last.avatar,is_online:!!last.is_online,last_seen:last.last_seen||null,items,latest:last.created,
    seen:items.every(x=>x.seen),own:!!me&&last.user_id===me.id}});
 }
 function storyRing(g){const inner=g.avatar?`<img src="${g.avatar}">`:`<div class="letter">${esc((g.username||'?')[0].toUpperCase())}</div>`;
- return `<div class="ring${g.seen&&!g.own?' seen':''}">${inner}</div>`}
+ return `<div class="storywrap" data-presence="${esc(g.username)}"><div class="ring${g.seen&&!g.own?' seen':''}">${inner}</div>${g.is_online?'<span class="ondot storydot" title="Online"></span>':''}</div>`}
 function storiesHtml(){const groups=storyGroups();
  const own=groups.find(g=>g.own);
  const others=groups.filter(g=>!g.own).sort((a,b)=>(a.seen-b.seen)||(b.latest-a.latest));
@@ -289,7 +310,7 @@ function openStory(userId){const groups=storyGroups();
   $('#overlay').innerHTML=`<div class="modal"><div class="storyview">
    <div class="sbars">${items.map((x,j)=>`<div class="sbar"><i id="sprog${j}" style="width:${j<i?100:0}%"></i></div>`).join('')}</div>
    <span class="x" onclick="closeOverlay()">✕</span>
-   <div class="shead">${avatar({username:s.username,avatar:s.avatar})}<b onclick="closeOverlay();go('user','${s.username}')">${esc(s.username)}</b><span style="color:#ddd">${storyAgo(s.created)}</span></div>
+   <div class="shead">${avatar({username:s.username,avatar:s.avatar,is_online:s.is_online})}<b onclick="closeOverlay();go('user','${s.username}')">${esc(s.username)}</b><span style="color:#ddd">${storyAgo(s.created)}</span></div>
    ${isVid?`<video id="svid" src="${s.media}" autoplay playsinline ${s.music?'muted':''}></video>`:`<img src="${s.media}">`}
    ${s.music?`<audio src="${musicSrc(s)}" autoplay loop></audio><div class="smusic">🎵 ${esc(musicLabel(s))}${s.music_credit?`<br><small>${esc(s.music_credit)}</small>`:''}</div>`:''}
    <div class="stap"><div onclick="prevStory()"></div><div onclick="nextStory()"></div></div>
@@ -331,7 +352,7 @@ function shareProfile(username){shareLink(location.origin+'/#user/'+username,'@'
 let replyTarget={},expandedReplies=new Set();
 function commentAgo(ts){const m=Math.max(1,Math.round((Date.now()-ts)/6e4));
  return m<60?m+'m':m<1440?Math.round(m/60)+'h':Math.round(m/1440)+'d'}
-function commentHtml(c,id,inline,isReply=false){return `<div class="crow${isReply?' reply':''}">${avatar({username:c.username,avatar:c.avatar})}<div class="cbody"><b onclick="closeOverlay();go('user','${c.username}')" style="cursor:pointer">${esc(c.username)}</b> ${esc(c.text)}<div class="cmeta"><span>${commentAgo(c.created)}</span>${me?`<span onclick="setReply(${id},${inline},${c.id},'${c.username}')">Reply</span>`:''}</div></div></div>`}
+function commentHtml(c,id,inline,isReply=false){return `<div class="crow${isReply?' reply':''}">${avatar({username:c.username,avatar:c.avatar,is_online:c.is_online})}<div class="cbody"><b onclick="closeOverlay();go('user','${c.username}')" style="cursor:pointer">${esc(c.username)}</b> ${esc(c.text)}<div class="cmeta"><span>${commentAgo(c.created)}</span>${me?`<span onclick="setReply(${id},${inline},${c.id},'${c.username}')">Reply</span>`:''}</div></div></div>`}
 function threadHtml(c,id,inline){const reps=c.replies||[],key=id+':'+c.id,open=expandedReplies.has(key);
  const shown=open?reps:reps.slice(0,2);
  return commentHtml(c,id,inline)+shown.map(r=>commentHtml(r,id,inline,true)).join('')+
@@ -369,7 +390,7 @@ async function reels(){const d=await api('/api/reels');
  $('#app').innerHTML=d.posts.length?`<div class="reelwrap">${d.posts.map(p=>`<div class="reel">
   <div class="mediawrap" style="height:100%" onclick="tapMedia(event,${p.id},1)"><div class="bigheart">❤️</div><video src="${p.media}" loop playsinline ${p.music?'muted':''} preload="metadata"${poster(p)} style="height:100%"></video><span class="soundbtn" style="bottom:96px" onclick="event.stopPropagation();toggleSound(this)">${p.music?'🔇':'🔇'}</span></div>
   ${p.music?`<audio src="${musicSrc(p)}" loop preload="none"></audio>`:''}
-  <div class="info"><b onclick="go('user','${p.user.username}')" style="cursor:pointer">@${esc(p.user.username)}</b><br>${esc(p.caption)}${p.music?'<br>🎵 '+esc(musicLabel(p))+(p.music_credit?'<br><small>'+esc(p.music_credit)+'</small>':''):''}</div>
+  <div class="info">${avatar(p.user)} <b onclick="go('user','${p.user.username}')" style="cursor:pointer">@${esc(p.user.username)}</b> ${onlineTxt(p.user)}<br>${esc(p.caption)}${p.music?'<br>🎵 '+esc(musicLabel(p))+(p.music_credit?'<br><small>'+esc(p.music_credit)+'</small>':''):''}</div>
   <div class="rail"><div><span data-like data-liked="${p.liked?1:0}" onclick="likePost(${p.id},this)">${p.liked?'❤️':'♡'}</span><small data-reellikecount="${p.id}">${p.likes}</small></div>
   <div><span onclick="openComments(${p.id})">💬</span><small data-commentcount="${p.id}">${p.comments}</small></div>
   <div><span onclick="sharePost(${p.id})">✈</span><small>Share</small></div>
@@ -382,7 +403,7 @@ async function explore(){const q=viewArg||'';
 let exploreSeq=0;
 async function doExplore(q){const seq=++exploreSeq;const d=await api('/api/explore?q='+encodeURIComponent(q));
  if(seq!==exploreSeq||!$('#res'))return;
- $('#res').innerHTML=(d.users.length?d.users.map(u=>`<div class="row">${avatar(u)}<div class="grow" onclick="go('user','${u.username}')"><b>${esc(u.username)}</b><br><span class="muted">${esc(u.name||'')}${u.country?' · '+esc(u.country):''}</span></div>${me&&me.username!==u.username?`<button class="${u.following?'':'primary'}" onclick="followExplore('${u.username}',this)">${u.following?'Following':u.requested?'Requested':t('follow')}</button>`:''}</div>`).join(''):'<p class="muted">No people found</p>')+
+ $('#res').innerHTML=(d.users.length?d.users.map(u=>`<div class="row">${avatar(u)}<div class="grow" onclick="go('user','${u.username}')"><b>${esc(u.username)}</b> ${onlineTxt(u)}<br><span class="muted">${esc(u.name||'')}${u.country?' · '+esc(u.country):''}</span></div>${me&&me.username!==u.username?`<button class="${u.following?'':'primary'}" onclick="followExplore('${u.username}',this)">${u.following?'Following':u.requested?'Requested':t('follow')}</button>`:''}</div>`).join(''):'<p class="muted">No people found</p>')+
  (d.posts.length?gridHtml(d.posts):'')}
 async function followExplore(u,btn){if(!me)return auth('login');btn.disabled=true;
  try{const d=await api(`/api/users/${u}/follow`,{method:'POST'});
@@ -458,7 +479,7 @@ async function profile(username){if(!username)return auth('login');const d=await
  const highlights=profilePosts.slice(0,5);
  $('#app').innerHTML=`<div class="ptop">${own?'':'<button class="pback" onclick="goBack()">←</button>'}<span class="pplus" onclick="go('create')" title="Create">＋</span><div class="puname" onclick="profileMenu(${own?1:0})">${esc(u.username)} <small>⌄</small>${u.is_owner?' <span class="vbadge">✓</span>':''}</div><span class="pmenu" onclick="profileMenu(${own?1:0})">☰</span></div>
  <div class="phead">
-  <div class="pavatar" onclick="avatarTap(${own?1:0})"><div class="ring">${u.avatar?`<img src="${u.avatar}">`:`<div class="letter">${esc(u.username[0].toUpperCase())}</div>`}</div>${own?'<span class="plusbadge">+</span>':''}</div>
+  <div class="pavatar" data-presence="${esc(u.username)}" onclick="avatarTap(${own?1:0})"><div class="ring">${u.avatar?`<img src="${u.avatar}">`:`<div class="letter">${esc(u.username[0].toUpperCase())}</div>`}</div>${own?'<span class="plusbadge">+</span>':u.is_online?'<span class="ondot big" title="Online"></span>':''}</div>
   <div class="pstats">
    <div onclick="document.querySelector('.tabs').scrollIntoView({behavior:'smooth'})"><b>${fmtNum(u.posts)}</b><span>${t('posts')}</span></div>
    <div onclick="go('list','${u.username}:followers')"><b>${fmtNum(u.followers)}</b><span>${t('followers')}</span></div>
@@ -467,6 +488,7 @@ async function profile(username){if(!username)return auth('login');const d=await
  <div class="pinfo">
   <div class="pname">${esc(u.name||u.username)}${u.is_owner?'<span class="vbadge" title="Saanjh Owner">✓</span>':''}</div>
   <div class="pcat">${category}</div>
+  <div>${onlineTxt(u)}</div>
   ${bp.bio?`<div class="pbio">${esc(bp.bio)}</div>`:''}
   ${u.country?`<div class="ploc">📍 ${esc(u.country)}</div>`:''}
   ${bp.link?`<div>🔗 <a class="plink" href="${esc(bp.href)}" target="_blank" rel="noopener">${esc(bp.link)}</a></div>`:''}
@@ -495,18 +517,18 @@ async function followUser(u){if(!me)return auth('login');const btn=$('#followbtn
  try{await api(`/api/users/${u}/follow`,{method:'POST'});profile(u)}catch(e){toast(e.message);if(btn)btn.disabled=false}}
 async function listUsers(u,kind){const d=await api(`/api/users/${u}/${kind}`);
  $('#app').innerHTML=backBar(kind==='followers'?'Followers':'Following')+
- (d.users.length?d.users.map(x=>`<div class="row" onclick="go('user','${x.username}')">${avatar(x)}<div class="grow"><b>${esc(x.username)}</b><br><span class="muted">${esc(x.name||'')}</span></div></div>`).join('')
+ (d.users.length?d.users.map(x=>`<div class="row" onclick="go('user','${x.username}')">${avatar(x)}<div class="grow"><b>${esc(x.username)}</b> ${onlineTxt(x)}<br><span class="muted">${esc(x.name||'')}</span></div></div>`).join('')
  :`<p class="card muted">No ${kind} yet</p>`)}
 async function notifications(){if(!me)return auth('login');const d=await api('/api/notifications');setNotifBadge(0);
- $('#app').innerHTML=backBar('Notifications')+(d.notifications.length?d.notifications.map(n=>`<div class="row" ${n.username?`onclick="go('user','${n.username}')"` :''}>${avatar({username:n.username||'?',avatar:n.avatar})}<div class="grow">${esc(n.text)}${n.type==='follow_request'?`<br><button class="primary" onclick="event.stopPropagation();fr(${n.actor_id},'approve')">Approve</button> <button onclick="event.stopPropagation();fr(${n.actor_id},'reject')">Reject</button>`:''}</div></div>`).join('')
+ $('#app').innerHTML=backBar('Notifications')+(d.notifications.length?d.notifications.map(n=>`<div class="row" ${n.username?`onclick="go('user','${n.username}')"` :''}>${avatar({username:n.username||'?',avatar:n.avatar,is_online:n.is_online})}<div class="grow">${esc(n.text)}${n.type==='follow_request'?`<br><button class="primary" onclick="event.stopPropagation();fr(${n.actor_id},'approve')">Approve</button> <button onclick="event.stopPropagation();fr(${n.actor_id},'reject')">Reject</button>`:''}</div></div>`).join('')
  :'<p class="card muted">No notifications</p>')}
 async function fr(id,a){await api(`/api/follow-requests/${id}/${a}`,{method:'POST'});notifications()}
 async function messages(username){if(!me)return auth('login');
  if(!username){const d=await api('/api/messages');
-  $('#app').innerHTML=backBar('Messages')+(d.conversations.length?d.conversations.map(c=>`<div class="row" onclick="go('messages','${c.username}')">${avatar(c)}<div class="grow"><b>${esc(c.username)}</b><br><span class="muted">${esc(c.last||'')}</span></div></div>`).join('')
+  $('#app').innerHTML=backBar('Messages')+(d.conversations.length?d.conversations.map(c=>`<div class="row" onclick="go('messages','${c.username}')">${avatar(c)}<div class="grow"><b>${esc(c.username)}</b> ${onlineTxt(c)}<br><span class="muted">${esc(c.last||'')}</span></div></div>`).join('')
   :'<p class="card muted">No messages yet. Open a profile → Message.</p>');return}
  const d=await api('/api/messages/'+username);
- $('#app').innerHTML=backBar(d.user.username)+`<div id="thread" style="padding:8px 0">${d.messages.map(m=>`<div class="msg ${m.from_id===me.id?'me':''}">${esc(m.text)}</div>`).join('')||'<p class="card muted">Message karo 👋</p>'}</div>
+ $('#app').innerHTML=`<div class="backbar"><button class="backbtn" onclick="goBack()">←</button>${avatar(d.user)}<div style="line-height:1.25"><b onclick="go('user','${d.user.username}')" style="cursor:pointer">${esc(d.user.username)}</b><br>${onlineTxt(d.user)}</div></div>`+`<div id="thread" style="padding:8px 0">${d.messages.map(m=>`<div class="msg ${m.from_id===me.id?'me':''}">${esc(m.text)}</div>`).join('')||'<p class="card muted">Message karo 👋</p>'}</div>
  <div class="card" style="display:flex;gap:8px;position:sticky;bottom:92px;background:#000"><input id="mt" placeholder="Message…" style="margin:0" onkeydown="if(event.key==='Enter')sendMsg('${username}')"><button class="primary" onclick="sendMsg('${username}')">➤</button></div>`;
  window.scrollTo(0,document.body.scrollHeight)}
 async function sendMsg(u){const inp=$('#mt');const text=inp.value.trim();if(!text)return;inp.disabled=true;
@@ -517,7 +539,7 @@ async function admin(){if(!me)return auth('login');if(!me.is_owner)return go('pr
  <div style="text-align:center;padding:10px 0"><div style="font-size:56px;font-weight:800;color:#f5c542;line-height:1">${d.totalUsers}</div><div class="muted">Total users · kul lok</div></div>
  <div style="display:flex;gap:8px;text-align:center"><div style="flex:1"><b style="font-size:24px">${d.totalPosts}</b><br><span class="muted">Posts</span></div><div style="flex:1"><b style="font-size:24px">${d.totalReels}</b><br><span class="muted">Reels</span></div></div></div>
  <h3 class="card">Users (${d.users.length})</h3>`+
- d.users.map(u=>`<div class="row" onclick="go('user','${u.username}')">${avatar(u)}<div class="grow"><b>${esc(u.username)}${u.is_owner?' 👑':''}</b><br><span class="muted">${esc(u.name||'')}${u.country?' · '+esc(u.country):''}</span><br><span class="muted">${u.posts} posts · ${u.followers} followers${u.joined?' · joined '+new Date(u.joined).toLocaleDateString():''}</span></div></div>`).join('')}
+ d.users.map(u=>`<div class="row" onclick="go('user','${u.username}')">${avatar(u)}<div class="grow"><b>${esc(u.username)}${u.is_owner?' 👑':''}</b> ${onlineTxt(u)}<br><span class="muted">${esc(u.name||'')}${u.country?' · '+esc(u.country):''}</span><br><span class="muted">${u.posts} posts · ${u.followers} followers${u.joined?' · joined '+new Date(u.joined).toLocaleDateString():''}</span></div></div>`).join('')}
 function settings(){if(!me)return auth('login');
  $('#app').innerHTML=backBar(t('settings'))+`<div class="card">
  ${me.is_owner?`<button class="gold" style="width:100%" onclick="go('admin')">👑 Owner</button>`:''}
