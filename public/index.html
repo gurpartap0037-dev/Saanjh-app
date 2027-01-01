@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Saanjh</title><link rel="icon" href="/logo.png"><link rel="manifest" href='data:application/manifest+json,{"name":"Saanjh","short_name":"Saanjh","display":"standalone","background_color":"%23000","theme_color":"%23000","icons":[{"src":"/logo.png","sizes":"512x512","type":"image/png"}]}'>
+<title>Saanjh</title><link rel="icon" href="/logo.png"><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#000000"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Saanjh"><link rel="apple-touch-icon" href="/icon-192.png">
 <style>*{box-sizing:border-box}body{margin:0;background:#000;color:#fff;font-family:system-ui,-apple-system,sans-serif;padding-bottom:calc(104px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
 header{position:sticky;top:0;background:#000;z-index:20;display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #222}
 header img{width:34px;height:34px;border-radius:9px;cursor:pointer}header b{font-size:24px;font-style:italic;color:#f5c542;cursor:pointer}header .sp{flex:1}
@@ -153,8 +153,11 @@ nav span{cursor:pointer;padding:2px 12px;border-radius:10px;opacity:.55}nav span
 .menurow{display:flex;align-items:center;gap:14px;padding:15px 6px;font-size:16px;cursor:pointer;border-bottom:1px solid #262626}
 .menurow:last-child{border-bottom:0}
 .toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:#262626;color:#fff;padding:10px 18px;border-radius:22px;z-index:80;font-size:14px;box-shadow:0 4px 18px rgba(0,0,0,.5)}
+.installbar{display:none;align-items:center;gap:10px;margin:10px 12px;padding:10px 12px;background:#1a1a1a;border:1px solid #f5c542;border-radius:14px}
+.installbar img{width:42px;height:42px;border-radius:10px}.installbar .it{flex:1;font-size:14px;line-height:1.35}.installbar .it b{color:#f5c542}
 </style></head><body>
 <header id="topbar"><img src="/logo.png" onclick="go('feed')"><b onclick="go('feed')">Saanjh</b><div class="sp"></div><span class="hicon" id="notifHeart" onclick="go('notifications')" title="Notifications">♡<span class="notifbadge" id="notifBadge" style="display:none"></span></span><span class="hicon" onclick="go('messages')">✈</span></header>
+<div class="installbar" id="installBar"><img src="/icon-192.png" alt="Saanjh"><div class="it"><b>Saanjh app install karo</b><br><span id="installHint">Phone di home screen te app aa jayegi</span></div><button class="gold" id="installBtn" onclick="installApp()">Install</button><button onclick="dismissInstall()" aria-label="Band karo">✕</button></div>
 <main id="app"><div class="loadwrap"><div class="spinner"></div>Loading…</div></main>
 <nav id="nav" style="display:none"><span data-v="feed" onclick="go('feed')" title="Home">⌂</span><span data-v="reels" onclick="go('reels')" title="Reels">🎬</span><span data-v="create" onclick="go('create')" title="Create">⊞</span><span data-v="explore" onclick="go('explore')" title="Search">⌕</span><span data-v="profile" id="navProfile" onclick="go('profile')" title="Profile">◉</span></nav>
 <div id="overlay"></div>
@@ -675,5 +678,17 @@ function settings(){if(!me)return auth('login');
 async function saveSettings(){try{const d=await api('/api/profile',{method:'PUT',json:{name:$('#sn').value,bio:$('#sb').value,country:$('#sc').value,lang:$('#sl').value,privacy:$('#sp').value}});
  me=d.user;lang=me.lang;localStorage.lang=lang;toast('Settings saved ✅');go('profile')}catch(e){toast(e.message)}}
 async function changePw(){try{await api('/api/password',{method:'POST',json:{oldPassword:$('#op').value,newPassword:$('#np').value}});toast('Password changed ✅')}catch(e){$('#e').textContent=e.message}}
+let deferredInstall=null;
+const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function showInstall(hint){if(isStandalone()||localStorage.saanjhInstallDismissed)return;const b=document.querySelector('#installBar');if(!b)return;if(hint)document.querySelector('#installHint').textContent=hint;b.style.display='flex'}
+function dismissInstall(){localStorage.saanjhInstallDismissed='1';const b=document.querySelector('#installBar');if(b)b.style.display='none'}
+async function installApp(){if(deferredInstall){deferredInstall.prompt();const r=await deferredInstall.userChoice.catch(()=>null);deferredInstall=null;if(r&&r.outcome==='accepted')dismissInstall();return}
+ const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+ showInstall(ios?'Safari vich Share ⬆ dabao, fer Add to Home Screen':'Browser de ⋮ menu cho Install app / Add to Home screen dabao');
+ toast(ios?'Share ⬆ → Add to Home Screen':'⋮ menu → Install app')}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;showInstall()});
+window.addEventListener('appinstalled',()=>{deferredInstall=null;localStorage.saanjhInstallDismissed='1';const b=document.querySelector('#installBar');if(b)b.style.display='none';toast('Saanjh install ho gaya ✅')});
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+setTimeout(()=>{if(!deferredInstall)showInstall()},3500);
 boot();
 </script></body></html>
