@@ -10,7 +10,7 @@ try { const seedDir = path.join(ROOT, 'data', 'uploads'); if (seedDir !== UP && 
 const SECRET = process.env.SESSION_SECRET || (() => { const f = path.join(DATA, '.secret'); if (fs.existsSync(f)) return fs.readFileSync(f, 'utf8'); const s = crypto.randomBytes(32).toString('hex'); fs.writeFileSync(f, s, { mode: 0o600 }); return s; })();
 const db = new DatabaseSync(process.env.DB_PATH || path.join(DATA, 'saanjh.db'));
 db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
-CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT, pass TEXT, avatar TEXT, bio TEXT DEFAULT '', country TEXT DEFAULT 'Hong Kong', lang TEXT DEFAULT 'en', privacy TEXT DEFAULT 'public', is_owner INTEGER DEFAULT 0, created INTEGER);
+CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT, pass TEXT, avatar TEXT, bio TEXT DEFAULT '', country TEXT DEFAULT '', lang TEXT DEFAULT 'en', privacy TEXT DEFAULT 'public', is_owner INTEGER DEFAULT 0, created INTEGER);
 CREATE TABLE IF NOT EXISTS posts(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), kind TEXT, media TEXT, caption TEXT DEFAULT '', created INTEGER);
 CREATE TABLE IF NOT EXISTS stories(id INTEGER PRIMARY KEY, user_id INTEGER, media TEXT, created INTEGER);
 CREATE TABLE IF NOT EXISTS likes(post_id INTEGER, user_id INTEGER, PRIMARY KEY(post_id,user_id));
@@ -29,6 +29,9 @@ if (!db.prepare('PRAGMA table_info(stories)').all().some(c => c.name === 'music_
 if (!db.prepare('PRAGMA table_info(posts)').all().some(c => c.name === 'music_credit')) db.exec("ALTER TABLE posts ADD COLUMN music_credit TEXT DEFAULT ''");
 if (!db.prepare('PRAGMA table_info(stories)').all().some(c => c.name === 'music_credit')) db.exec("ALTER TABLE stories ADD COLUMN music_credit TEXT DEFAULT ''");
 if (!db.prepare('PRAGMA table_info(comments)').all().some(c => c.name === 'parent_id')) db.exec("ALTER TABLE comments ADD COLUMN parent_id INTEGER");
+const COUNTRIES = ['India', 'Hong Kong', 'Canada', 'China', 'United Kingdom', 'United States', 'Australia', 'Pakistan', 'Other'];
+// No country default: only a country the user actually chose is stored; missing/invalid stays empty (hidden in UI).
+const cleanCountry = v => COUNTRIES.includes(String(v || '').trim()) ? String(v).trim() : '';
 const now = () => Date.now();
 const hash = p => { const s = crypto.randomBytes(16).toString('hex'); return s + ':' + crypto.scryptSync(p, s, 64).toString('hex'); };
 const verify = (p, h) => { if (!h) return false; const [s, x] = h.split(':'); return crypto.timingSafeEqual(Buffer.from(x, 'hex'), crypto.scryptSync(p, s, 64)); };
@@ -184,7 +187,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/signup' && req.method === 'POST') { const { username, name, password, country, lang } = await json(req);
       if (!/^[a-z0-9._]{3,30}$/i.test(username || '') || !password || password.length < 6) return send(res, 400, { error: 'Username 3+ letters, password 6+ characters' });
       if (db.prepare('SELECT id FROM users WHERE username=?').get(username.toLowerCase())) return send(res, 409, { error: 'Username already taken' });
-      const r = db.prepare('INSERT INTO users(username,name,pass,country,lang,created) VALUES(?,?,?,?,?,?)').run(username.toLowerCase(), name || username, hash(password), country || 'Hong Kong', lang || 'en', now());
+      const r = db.prepare('INSERT INTO users(username,name,pass,country,lang,created) VALUES(?,?,?,?,?,?)').run(username.toLowerCase(), name || username, hash(password), cleanCountry(country), lang || 'en', now());
       const u = db.prepare('SELECT * FROM users WHERE id=?').get(r.lastInsertRowid); return send(res, 200, { token: token(u), user: pub(u) }); }
     if (p === '/api/login' && req.method === 'POST') { const { username, password } = await json(req);
       const u = db.prepare('SELECT * FROM users WHERE username=?').get((username || '').toLowerCase());
@@ -249,7 +252,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { songs, jamendo: !!process.env.JAMENDO_CLIENT_ID,
         note: songs.length ? '' : 'Online song nahi milya, hor naam try karo' }); }
     if (p === '/api/profile' && req.method === 'PUT') { const { name, bio, country, lang, privacy } = await json(req);
-      db.prepare('UPDATE users SET name=?,bio=?,country=?,lang=?,privacy=? WHERE id=?').run(name ?? me.name, bio ?? me.bio, country ?? me.country, lang ?? me.lang, privacy === 'private' ? 'private' : 'public', me.id);
+      db.prepare('UPDATE users SET name=?,bio=?,country=?,lang=?,privacy=? WHERE id=?').run(name ?? me.name, bio ?? me.bio, country === undefined ? (me.country || '') : (String(country).trim() === (me.country || '') ? (me.country || '') : cleanCountry(country)), lang ?? me.lang, privacy === 'private' ? 'private' : 'public', me.id);
       return send(res, 200, { user: pub(db.prepare('SELECT * FROM users WHERE id=?').get(me.id)) }); }
     if (p === '/api/profile/photo' && req.method === 'POST') { const { file } = await multipart(req); if (!file) return send(res, 400, { error: 'photo needed' });
       const media = saveFile(file); db.prepare('UPDATE users SET avatar=? WHERE id=?').run(media, me.id);
