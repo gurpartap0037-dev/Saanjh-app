@@ -54,7 +54,7 @@ function musicHtml(p){return p.music?`<audio src="/music/${p.music}.mp3" loop pr
 async function boot(){try{me=(await api('/api/me')).user;lang=me.lang||lang}catch{me=null}
  $('#nav').style.display=me?'flex':'none'; if(me&&me.avatar)$('#navProfile').innerHTML=`<img src="${me.avatar}">`;
  if(!me&&!['feed','explore','reels','user'].includes(view))return auth(); go(view)}
-function go(v,arg){stopMusic();view=v;({feed,explore,reels,create,profile:()=>profile(me?.username),user:()=>profile(arg),messages:()=>messages(arg),notifications,settings}[v]||feed)()}
+function go(v,arg){stopMusic();view=v;({feed,explore,reels,create,profile:()=>profile(me?.username),user:()=>profile(arg),messages:()=>messages(arg),notifications,settings,admin}[v]||feed)()}
 function auth(mode='create'){$('#app').innerHTML=`<div class="auth"><img class="logo" src="/logo.png"><h1 style="color:#f5c542;font-style:italic">Saanjh</h1><p>${t('tagline')}</p>
  <select onchange="lang=this.value;localStorage.lang=lang;auth('${mode}')">${['en','pa','zh','hi'].map(l=>`<option ${l===lang?'selected':''} value="${l}">${{en:'🌐 English',pa:'🌐 Punjabi',zh:'🌐 中文',hi:'🌐 हिन्दी'}[l]}</option>`).join('')}</select>
  <div style="display:flex;gap:8px"><button class="${mode==='create'?'gold':''}" style="flex:1" onclick="auth('create')">${t('create')}</button><button class="${mode==='login'?'gold':''}" style="flex:1" onclick="auth('login')">${t('login')}</button></div>
@@ -110,7 +110,7 @@ async function profile(username){if(!username)return auth('login');const d=await
  $('#app').innerHTML=`<div class="profile"><div class="prow"><div class="ring" style="width:86px;height:86px" ${own?'onclick="photoPick()"':''}>${u.avatar?`<img src="${u.avatar}">`:`<div class="letter">${esc(u.username[0].toUpperCase())}</div>`}</div>
  <div class="counts"><div onclick="listUsers('${u.username}','followers')"><b>${u.followers}</b>${t('followers')}</div><div onclick="listUsers('${u.username}','following')"><b>${u.following}</b>${t('following')}</div><div><b>${u.posts}</b>${t('posts')}</div></div></div>
  <h3>${esc(u.name||u.username)}</h3><p>${esc(u.bio||'')}</p><p class="muted">${esc(u.country||'')}</p>
- ${own?`<div style="display:flex;gap:8px"><button style="flex:1" onclick="go('settings')">${t('edit')}</button><button style="flex:1" onclick="sharePost()">${t('share')}</button></div><input id="photo" type="file" accept="image/*" hidden onchange="uploadPhoto(this)">`
+ ${own?`<div style="display:flex;gap:8px"><button style="flex:1" onclick="go('settings')">${t('edit')}</button><button style="flex:1" onclick="sharePost()">${t('share')}</button></div>${me.is_owner?`<button class="gold" style="width:100%;margin-top:8px" onclick="go('admin')">👑 Owner</button>`:''}<input id="photo" type="file" accept="image/*" hidden onchange="uploadPhoto(this)">`
  :`<div style="display:flex;gap:8px"><button class="primary" style="flex:1" onclick="followUser('${u.username}')">${d.following?'Following':d.requested?'Requested':t('follow')}</button><button style="flex:1" onclick="go('messages','${u.username}')">${t('message')}</button></div>`}
  <div class="stories"><div class="story"><div class="ring"><div class="letter">＋</div></div>New</div></div></div>
  <div class="tabs"><span>▦</span><span>🎬</span><span>👤</span></div>
@@ -128,7 +128,16 @@ async function messages(username){if(!me)return auth('login');
  $('#app').innerHTML=`<h3 class="card">${esc(d.user.username)}</h3><div id="thread">${d.messages.map(m=>`<div class="msg ${m.from_id===me.id?'me':''}">${esc(m.text)}</div>`).join('')}</div>
  <div class="card" style="display:flex;gap:8px"><input id="mt" placeholder="Message…"><button class="primary" onclick="sendMsg('${username}')">➤</button></div>`}
 async function sendMsg(u){await api('/api/messages/'+u,{method:'POST',json:{text:$('#mt').value}});messages(u)}
+async function admin(){if(!me)return auth('login');if(!me.is_owner)return go('profile');
+ try{const d=await api('/api/admin/stats');
+ $('#app').innerHTML=`<div class="card"><button onclick="go('profile')">← Back</button><h2>👑 Owner</h2>
+ <div style="text-align:center;padding:10px 0"><div style="font-size:56px;font-weight:800;color:#f5c542;line-height:1">${d.totalUsers}</div><div class="muted">Total users · kul lok</div></div>
+ <div style="display:flex;gap:8px;text-align:center"><div style="flex:1"><b style="font-size:24px">${d.totalPosts}</b><br><span class="muted">Posts</span></div><div style="flex:1"><b style="font-size:24px">${d.totalReels}</b><br><span class="muted">Reels</span></div></div></div>
+ <h3 class="card">Users (${d.users.length})</h3>`+
+ d.users.map(u=>`<div class="row" onclick="go('user','${u.username}')">${avatar(u)}<div><b>${esc(u.username)}${u.is_owner?' 👑':''}</b><br><span class="muted">${esc(u.name||'')} · ${esc(u.country||'')}</span><br><span class="muted">${u.posts} posts · ${u.followers} followers${u.joined?' · joined '+new Date(u.joined).toLocaleDateString():''}</span></div></div>`).join('')}
+ catch(e){$('#app').innerHTML=`<div class="card"><button onclick="go('profile')">← Back</button><p class="err">${esc(e.message)}</p></div>`}}
 function settings(){if(!me)return auth('login');$('#app').innerHTML=`<div class="card"><h2>${t('settings')}</h2>
+ ${me.is_owner?`<button class="gold" style="width:100%" onclick="go('admin')">👑 Owner</button>`:''}
  <label>Name<input id="sn" value="${esc(me.name||'')}"></label><label>Bio<textarea id="sb">${esc(me.bio||'')}</textarea></label>
  <label>Country<input id="sc" value="${esc(me.country||'')}"></label>
  <label>Language<select id="sl">${['en','pa','zh','hi'].map(l=>`<option ${l===me.lang?'selected':''} value="${l}">${l}</option>`).join('')}</select></label>
