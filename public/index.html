@@ -65,6 +65,12 @@ nav span{cursor:pointer;padding:2px 12px;border-radius:10px;opacity:.55}nav span
 .sheet{position:fixed;left:0;right:0;bottom:0;max-height:72dvh;background:#161616;border-radius:18px 18px 0 0;z-index:60;padding:14px;overflow-y:auto}
 .sheet .grab{width:44px;height:5px;background:#444;border-radius:4px;margin:0 auto 12px}
 .crow{display:flex;gap:10px;padding:8px 0;align-items:flex-start}
+.crow .cbody{flex:1;min-width:0;line-height:1.4;overflow-wrap:anywhere}
+.crow.reply{margin-left:46px;padding:6px 0}.crow.reply .avatar{width:28px;height:28px;font-size:13px}
+.cmeta{color:#aaa;font-size:13px;margin-top:3px;display:flex;gap:16px}.cmeta span{cursor:pointer}
+.viewreplies{margin:2px 0 4px 46px;color:#aaa;font-size:13.5px;cursor:pointer}
+.replybar{display:none;align-items:center;gap:8px;margin-top:10px;padding:7px 10px;background:#262626;border-radius:10px;font-size:13.5px}
+.replybar.on{display:flex}.replybar b{flex:1}.replybar span{cursor:pointer;font-size:16px}
 .prog{height:8px;background:#262626;border-radius:6px;overflow:hidden;margin:10px 0;display:none}.prog i{display:block;height:100%;background:#f5c542;width:0;transition:width .2s}
 
 .ptop{display:flex;align-items:center;gap:6px;padding:12px 14px 8px;position:sticky;top:0;background:#000;z-index:18}
@@ -297,7 +303,7 @@ function openStory(userId){const groups=storyGroups();
 function postHtml(p,full=false){return `<article class="post${full?' full':''}"><div class="head" onclick="go('user','${p.user.username}')">${avatar(p.user)}<b>${esc(p.user.username)}</b><span class="muted">${esc(p.user.country||'')}</span></div>
  ${mediaHtml(p,full)}${musicHtml(p)}
  <div class="actions"><span data-like data-liked="${p.liked?1:0}" onclick="likePost(${p.id},this)">${p.liked?'❤️':'♡'}</span><span onclick="openComments(${p.id})">💬</span><span onclick="sharePost(${p.id})">✈</span><span style="margin-left:auto" onclick="savePost(${p.id},this)">${p.saved?'🔖':'♡'}</span></div>
- <div class="caption"><b data-likecount="${p.id}">${p.likes} likes</b><br><b onclick="go('user','${p.user.username}')" style="cursor:pointer">${esc(p.user.username)}</b> ${esc(p.caption)}<br><span class="muted" onclick="openComments(${p.id})" style="cursor:pointer">View all ${p.comments} comments</span><div id="c${p.id}"></div></div></article>`}
+ <div class="caption"><b data-likecount="${p.id}">${p.likes} likes</b><br><b onclick="go('user','${p.user.username}')" style="cursor:pointer">${esc(p.user.username)}</b> ${esc(p.caption)}<br><span class="muted" data-commentcount="${p.id}" data-ccfmt="label" onclick="openComments(${p.id})" style="cursor:pointer">View all ${p.comments} comments</span><div id="c${p.id}"></div></div></article>`}
 async function postView(id){const d=await api('/api/posts/'+id);
  $('#app').innerHTML=backBar(d.post.kind==='reel'?'Reel':'Post')+postHtml(d.post,true);
  const post=$('.post.full'),v=post.querySelector('video'),a=post.querySelector('audio'),btn=post.querySelector('.soundbtn');
@@ -317,23 +323,50 @@ async function shareLink(url,title){try{if(navigator.share){await navigator.shar
  try{await navigator.clipboard.writeText(url);toast('Link copy ho gaya ✅')}catch{prompt('Link copy karo:',url)}}
 function sharePost(id){shareLink(location.origin+'/#post/'+id,'Saanjh post')}
 function shareProfile(username){shareLink(location.origin+'/#user/'+username,'@'+username+' on Saanjh')}
+let replyTarget={},expandedReplies=new Set();
+function commentAgo(ts){const m=Math.max(1,Math.round((Date.now()-ts)/6e4));
+ return m<60?m+'m':m<1440?Math.round(m/60)+'h':Math.round(m/1440)+'d'}
+function commentHtml(c,id,inline,isReply=false){return `<div class="crow${isReply?' reply':''}">${avatar({username:c.username,avatar:c.avatar})}<div class="cbody"><b onclick="closeOverlay();go('user','${c.username}')" style="cursor:pointer">${esc(c.username)}</b> ${esc(c.text)}<div class="cmeta"><span>${commentAgo(c.created)}</span>${me?`<span onclick="setReply(${id},${inline},${c.id},'${c.username}')">Reply</span>`:''}</div></div></div>`}
+function threadHtml(c,id,inline){const reps=c.replies||[],key=id+':'+c.id,open=expandedReplies.has(key);
+ const shown=open?reps:reps.slice(0,2);
+ return commentHtml(c,id,inline)+shown.map(r=>commentHtml(r,id,inline,true)).join('')+
+ (reps.length>2?`<div class="viewreplies" onclick="toggleReplies(${id},${inline},${c.id})">${open?'— Hide replies':'— View '+(reps.length-2)+' more replies'}</div>`:'')}
+function toggleReplies(id,inline,parentId){const key=id+':'+parentId;
+ expandedReplies.has(key)?expandedReplies.delete(key):expandedReplies.add(key);openComments(id,inline)}
+function setReply(id,inline,commentId,username){const k=id+'-'+(inline?'i':'s');replyTarget[k]={id:commentId,username};
+ const bar=$(`#rb${id}-${inline?'i':'s'}`);if(bar){bar.className='replybar on';bar.innerHTML=`<b>Reply to @${esc(username)}</b><span onclick="clearReply(${id},${inline})">✕</span>`}
+ const inp=$(`#ci${id}-${inline?'i':'s'}`);if(inp){inp.placeholder='Reply to @'+username+'…';if(!inp.value.trim())inp.value='@'+username+' ';inp.focus()}}
+function clearReply(id,inline){const k=id+'-'+(inline?'i':'s');delete replyTarget[k];
+ const bar=$(`#rb${id}-${inline?'i':'s'}`);if(bar){bar.className='replybar';bar.innerHTML=''}
+ const inp=$(`#ci${id}-${inline?'i':'s'}`);if(inp)inp.placeholder='Comment…'}
+function updateCommentCount(id,total){document.querySelectorAll(`[data-commentcount="${id}"]`).forEach(el=>{
+ el.textContent=el.dataset.ccfmt==='label'?`View all ${total} comments`:total})}
 async function openComments(id,inline=false){const target=inline?$(`#c${id}`):null;
  if(!inline)$('#overlay').innerHTML=`<div class="modal" style="background:rgba(0,0,0,.5);justify-content:flex-end" onclick="if(event.target===this)closeOverlay()"><div class="sheet" style="width:100%"><div class="grab"></div><b>Comments</b><div id="sheetc"><div class="loadwrap"><div class="spinner"></div></div></div></div></div>`;
  const box=inline?target:$('#sheetc');if(!box)return;
+ const suf=inline?'i':'s',rt=replyTarget[id+'-'+suf];
  try{const d=await api(`/api/posts/${id}/comments`);
-  box.innerHTML=(d.comments.map(c=>`<div class="crow">${avatar({username:c.username,avatar:c.avatar})}<div><b onclick="closeOverlay();go('user','${c.username}')" style="cursor:pointer">${esc(c.username)}</b> ${esc(c.text)}</div></div>`).join('')||'<p class="muted">No comments yet. Pehla comment karo!</p>')+
-  (me?`<div style="display:flex;gap:8px;margin-top:10px;align-items:center">${avatar(me)}<input id="ci${id}" placeholder="Comment…" style="margin:0" onkeydown="if(event.key==='Enter')addComment(${id},${inline})"><button class="primary" onclick="addComment(${id},${inline})">➤</button></div>`
+  if(typeof d.total==='number')updateCommentCount(id,d.total);
+  box.innerHTML=(d.comments.map(c=>threadHtml(c,id,inline)).join('')||'<p class="muted">No comments yet. Pehla comment karo!</p>')+
+  (me?`<div class="replybar${rt?' on':''}" id="rb${id}-${suf}">${rt?`<b>Reply to @${esc(rt.username)}</b><span onclick="clearReply(${id},${inline})">✕</span>`:''}</div><div style="display:flex;gap:8px;margin-top:10px;align-items:center">${avatar(me)}<input id="ci${id}-${suf}" placeholder="${rt?'Reply to @'+esc(rt.username)+'…':'Comment…'}" style="margin:0" onkeydown="if(event.key==='Enter')addComment(${id},${inline})"><button class="primary" onclick="addComment(${id},${inline})">➤</button></div>`
       :`<p class="muted"><a href="#" onclick="closeOverlay();auth('login');return false" style="color:#f5c542">Log in</a> to comment</p>`)}
  catch(e){box.innerHTML=`<p class="err">${esc(e.message)}</p>`}}
-async function addComment(id,inline){const inp=$(`#ci${id}`);const text=inp.value.trim();if(!text)return;inp.disabled=true;
- try{await api(`/api/posts/${id}/comments`,{method:'POST',json:{text}});openComments(id,inline)}catch(e){toast(e.message);inp.disabled=false}}
+async function addComment(id,inline){const suf=inline?'i':'s',inp=$(`#ci${id}-${suf}`);if(!inp)return;
+ const text=inp.value.trim();if(!text)return;inp.disabled=true;
+ const rt=replyTarget[id+'-'+suf];
+ try{const d=await api(`/api/posts/${id}/comments`,{method:'POST',json:{text,...(rt?{parent_id:rt.id}:{})}});
+  if(rt){expandedReplies.add(id+':'+((d.comment&&d.comment.root_id)||rt.id));delete replyTarget[id+'-'+suf]}
+  if(typeof d.total==='number')updateCommentCount(id,d.total);
+  await openComments(id,inline);
+  if(!inline){const sh=document.querySelector('.sheet');if(sh)sh.scrollTop=sh.scrollHeight}}
+ catch(e){toast(e.message);inp.disabled=false}}
 async function reels(){const d=await api('/api/reels');
  $('#app').innerHTML=d.posts.length?`<div class="reelwrap">${d.posts.map(p=>`<div class="reel">
   <div class="mediawrap" style="height:100%" onclick="tapMedia(event,${p.id},1)"><div class="bigheart">❤️</div><video src="${p.media}" loop playsinline ${p.music?'muted':''} preload="metadata"${poster(p)} style="height:100%"></video><span class="soundbtn" style="bottom:96px" onclick="event.stopPropagation();toggleSound(this)">${p.music?'🔇':'🔇'}</span></div>
   ${p.music?`<audio src="${musicSrc(p)}" loop preload="none"></audio>`:''}
   <div class="info"><b onclick="go('user','${p.user.username}')" style="cursor:pointer">@${esc(p.user.username)}</b><br>${esc(p.caption)}${p.music?'<br>🎵 '+esc(musicLabel(p))+(p.music_credit?'<br><small>'+esc(p.music_credit)+'</small>':''):''}</div>
   <div class="rail"><div><span data-like data-liked="${p.liked?1:0}" onclick="likePost(${p.id},this)">${p.liked?'❤️':'♡'}</span><small data-reellikecount="${p.id}">${p.likes}</small></div>
-  <div><span onclick="openComments(${p.id})">💬</span><small>${p.comments}</small></div>
+  <div><span onclick="openComments(${p.id})">💬</span><small data-commentcount="${p.id}">${p.comments}</small></div>
   <div><span onclick="sharePost(${p.id})">✈</span><small>Share</small></div>
   <div><span onclick="savePost(${p.id},this)">${p.saved?'🔖':'♡'}</span><small>Save</small></div></div></div>`).join('')}</div>`
  :'<p class="card muted">No reels yet</p>';
