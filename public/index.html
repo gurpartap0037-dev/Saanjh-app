@@ -1,67 +1,122 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Saanjh</title><link rel="icon" href="/logo.png"><link rel="manifest" href='data:application/manifest+json,{"name":"Saanjh","short_name":"Saanjh","display":"standalone","background_color":"%23000","theme_color":"%23000","icons":[{"src":"/logo.png","sizes":"512x512","type":"image/png"}]}'>
-<style>*{box-sizing:border-box}body{margin:0;background:#000;color:#fff;font-family:system-ui,-apple-system,sans-serif;padding-bottom:64px}
-header{position:sticky;top:0;background:#000;z-index:5;display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #222}
-header img{width:34px;height:34px;border-radius:9px}header b{font-size:24px;font-style:italic;color:#f5c542}header .sp{flex:1}
-button{background:#222;color:#fff;border:0;border-radius:10px;padding:9px 14px;font-size:15px;cursor:pointer}button.primary{background:#0095f6}button.gold{background:#f5c542;color:#000;font-weight:700}
+<style>*{box-sizing:border-box}body{margin:0;background:#000;color:#fff;font-family:system-ui,-apple-system,sans-serif;padding-bottom:64px;-webkit-tap-highlight-color:transparent}
+header{position:sticky;top:0;background:#000;z-index:20;display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #222}
+header img{width:34px;height:34px;border-radius:9px;cursor:pointer}header b{font-size:24px;font-style:italic;color:#f5c542;cursor:pointer}header .sp{flex:1}
+.hicon{font-size:22px;cursor:pointer;padding:4px}
+button{background:#262626;color:#fff;border:0;border-radius:10px;padding:9px 14px;font-size:15px;cursor:pointer}button.primary{background:#0095f6}button.gold{background:#f5c542;color:#000;font-weight:700}button:disabled{opacity:.5}
 input,select,textarea{width:100%;background:#1a1a1a;color:#fff;border:1px solid #333;border-radius:10px;padding:12px;margin:6px 0;font-size:16px}
-.stories{display:flex;gap:14px;overflow-x:auto;padding:12px}.story{text-align:center;font-size:12px;min-width:66px}
-.ring{width:64px;height:64px;border-radius:50%;padding:3px;background:linear-gradient(45deg,#f5c542,#e1306c,#833ab4);margin:auto}
+.backbar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #222;position:sticky;top:55px;background:#000;z-index:15}
+.backbtn{font-size:22px;background:none;padding:2px 10px 2px 0}.backbar b{font-size:17px}
+.stories{display:flex;gap:14px;overflow-x:auto;padding:12px}.story{text-align:center;font-size:12px;min-width:66px;cursor:pointer}
+.ring{width:64px;height:64px;border-radius:50%;padding:3px;background:linear-gradient(45deg,#f5c542,#e1306c,#833ab4);margin:auto;cursor:pointer}
 .ring img,.ring .letter{width:100%;height:100%;border-radius:50%;object-fit:cover;background:#333;display:flex;align-items:center;justify-content:center;font-size:24px;border:2px solid #000}
-.post{border-bottom:1px solid #222;padding-bottom:12px}.post .head{display:flex;align-items:center;gap:10px;padding:10px 14px}
-.post .head img,.avatar{width:38px;height:38px;border-radius:50%;object-fit:cover;background:#333}
-.post media,.post img.media,.post video{width:100%;max-height:78vh;object-fit:cover;background:#111;display:block}
-.actions{display:flex;gap:16px;padding:10px 14px;font-size:24px}.actions span{cursor:pointer}.caption{padding:0 14px}
-nav{position:fixed;bottom:0;left:0;right:0;background:#000;border-top:1px solid #222;display:flex;justify-content:space-around;padding:10px 0 calc(10px + env(safe-area-inset-bottom));font-size:24px;z-index:5}
-nav span{cursor:pointer}nav img{width:28px;height:28px;border-radius:50%;object-fit:cover}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}.grid img,.grid video{width:100%;aspect-ratio:1;object-fit:cover;background:#111}
-.profile{padding:16px}.prow{display:flex;align-items:center;gap:22px}.counts{display:flex;gap:26px;text-align:center;flex:1;justify-content:space-around}
-.counts b{display:block;font-size:18px}.tabs{display:flex;justify-content:space-around;border-top:1px solid #222;padding:10px;font-size:20px}
-.reelwrap{height:calc(100vh - 120px);overflow-y:auto;scroll-snap-type:y mandatory}.reel{height:100%;scroll-snap-align:start;position:relative}
-.reel video{width:100%;height:100%;object-fit:cover}.reel .info{position:absolute;left:14px;bottom:18px;text-shadow:0 1px 4px #000}
+.post{border-bottom:1px solid #222;padding-bottom:12px}.post .head{display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer}
+.avatar{width:38px;height:38px;border-radius:50%;object-fit:cover;background:#333;flex:none}
+span.avatar{display:inline-flex;align-items:center;justify-content:center}
+.mediawrap{position:relative;background:#111}.mediawrap img.media,.mediawrap video{width:100%;max-height:78vh;object-fit:cover;background:#111;display:block}
+.soundbtn{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.6);border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:17px;cursor:pointer;z-index:3}
+.bigheart{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:96px;pointer-events:none;opacity:0;z-index:4;text-shadow:0 2px 14px rgba(0,0,0,.6)}
+.bigheart.pop{animation:pop .7s ease}@keyframes pop{0%{opacity:0;transform:scale(.4)}30%{opacity:1;transform:scale(1.15)}60%{transform:scale(1)}100%{opacity:0;transform:scale(1.05)}}
+.actions{display:flex;gap:18px;padding:10px 14px;font-size:25px;align-items:center}.actions span{cursor:pointer}.caption{padding:0 14px;line-height:1.45}
+nav{position:fixed;bottom:0;left:0;right:0;background:#000;border-top:1px solid #222;display:flex;justify-content:space-around;padding:8px 0 calc(8px + env(safe-area-inset-bottom));font-size:24px;z-index:20}
+nav span{cursor:pointer;padding:2px 12px;border-radius:10px;opacity:.55}nav span.on{opacity:1;color:#f5c542}nav img{width:28px;height:28px;border-radius:50%;object-fit:cover;display:block}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}.gitem{position:relative;cursor:pointer;background:#111}.gitem img,.gitem video{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.gitem .ric{position:absolute;top:6px;right:8px;font-size:16px;text-shadow:0 1px 4px #000}
+.profile{padding:16px}.prow{display:flex;align-items:center;gap:22px}.counts{display:flex;gap:10px;text-align:center;flex:1;justify-content:space-around}
+.counts>div{cursor:pointer;padding:4px 8px}.counts b{display:block;font-size:18px}
+.tabs{display:flex;justify-content:space-around;border-top:1px solid #222}.tabs span{padding:11px 22px;font-size:20px;cursor:pointer;opacity:.5;border-top:2px solid transparent;margin-top:-1px}.tabs span.on{opacity:1;border-top-color:#fff}
+.reelwrap{height:calc(100dvh - 119px);overflow-y:auto;scroll-snap-type:y mandatory}.reel{height:100%;scroll-snap-align:start;position:relative;background:#000}
+.reel video{width:100%;height:100%;object-fit:cover;display:block}.reel .info{position:absolute;left:14px;right:76px;bottom:20px;text-shadow:0 1px 4px #000;line-height:1.45;z-index:3}
+.rail{position:absolute;right:10px;bottom:26px;display:flex;flex-direction:column;gap:20px;align-items:center;z-index:3}
+.rail div{text-align:center;font-size:29px;cursor:pointer;text-shadow:0 1px 5px #000}.rail small{display:block;font-size:12px}
 .auth{max-width:420px;margin:auto;padding:28px 20px;text-align:center}.auth img.logo{width:110px;height:110px;border-radius:26px}
-.card{padding:14px}.row{display:flex;align-items:center;gap:12px;padding:10px 14px}.muted{color:#aaa}.err{color:#ff6b6b}
+.card{padding:14px}.row{display:flex;align-items:center;gap:12px;padding:10px 14px;cursor:pointer}.row .grow{flex:1;min-width:0}.muted{color:#aaa}.err{color:#ff6b6b}
 .musicrow{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #333;border-radius:12px;margin:6px 0;cursor:pointer}.musicrow.sel{border-color:#f5c542;background:#2a2110}.musicrow b{flex:1;font-size:15px}
-.msg{max-width:75%;padding:10px 14px;border-radius:18px;margin:6px 14px;background:#262626}.msg.me{background:#0095f6;margin-left:auto}
+.msg{max-width:75%;padding:10px 14px;border-radius:18px;margin:6px 14px;background:#262626;width:fit-content}.msg.me{background:#0095f6;margin-left:auto}
+.spinner{width:42px;height:42px;border:4px solid #333;border-top-color:#f5c542;border-radius:50%;margin:70px auto 14px;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.loadwrap{text-align:center;color:#aaa;padding:10px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.modal img.big{max-width:94vw;max-height:82vh;border-radius:12px;object-fit:contain}
+.modal .x{position:absolute;top:16px;right:18px;font-size:30px;cursor:pointer;z-index:2}
+.storyview{width:100%;max-width:480px;height:100dvh;position:relative;background:#111}
+.storyview img,.storyview video{width:100%;height:100%;object-fit:cover}
+.sbar{position:absolute;top:12px;left:12px;right:52px;height:3px;background:rgba(255,255,255,.35);border-radius:3px;overflow:hidden;z-index:2}.sbar i{display:block;height:100%;background:#fff;width:0}
+.shead{position:absolute;top:24px;left:14px;display:flex;gap:10px;align-items:center;z-index:2;text-shadow:0 1px 4px #000}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:72dvh;background:#161616;border-radius:18px 18px 0 0;z-index:60;padding:14px;overflow-y:auto}
+.sheet .grab{width:44px;height:5px;background:#444;border-radius:4px;margin:0 auto 12px}
+.crow{display:flex;gap:10px;padding:8px 0;align-items:flex-start}
+.prog{height:8px;background:#262626;border-radius:6px;overflow:hidden;margin:10px 0;display:none}.prog i{display:block;height:100%;background:#f5c542;width:0;transition:width .2s}
+.toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:#262626;color:#fff;padding:10px 18px;border-radius:22px;z-index:80;font-size:14px;box-shadow:0 4px 18px rgba(0,0,0,.5)}
 </style></head><body>
-<header><img src="/logo.png"><b>Saanjh</b><div class="sp"></div><span onclick="go('notifications')" style="font-size:22px;cursor:pointer">♡</span><span onclick="go('messages')" style="font-size:22px;cursor:pointer">✈</span></header>
-<main id="app"></main>
-<nav id="nav" style="display:none"><span onclick="go('feed')">⌂</span><span onclick="go('explore')">⌕</span><span onclick="go('create')">⊞</span><span onclick="go('reels')">🎬</span><span id="navProfile" onclick="go('profile')">◉</span></nav>
+<header><img src="/logo.png" onclick="go('feed')"><b onclick="go('feed')">Saanjh</b><div class="sp"></div><span class="hicon" onclick="go('notifications')">♡</span><span class="hicon" onclick="go('messages')">✈</span></header>
+<main id="app"><div class="loadwrap"><div class="spinner"></div>Loading…</div></main>
+<nav id="nav" style="display:none"><span data-v="feed" onclick="go('feed')">⌂</span><span data-v="explore" onclick="go('explore')">⌕</span><span data-v="create" onclick="go('create')">⊞</span><span data-v="reels" onclick="go('reels')">🎬</span><span data-v="profile" id="navProfile" onclick="go('profile')">◉</span></nav>
+<div id="overlay"></div>
 <script>
-const I={en:{login:'Log in',create:'Create profile',username:'Username',name:'Your name',password:'Password (6+ characters)',country:'Choose your country 🌍',edit:'Edit profile',share:'Share profile',posts:'posts',followers:'followers',following:'following',follow:'Follow',message:'Message',settings:'Settings',logout:'Log out',caption:'Write a caption…',post:'Post',search:'Search people…',browse:'Browse without a profile →',tagline:'Create your profile, post reels, connect with people everywhere 🌍'},
-pa:{login:'Log in karo',create:'Profile bnao',username:'Username',name:'Tuhada naam',password:'Password (6+ akhar)',country:'Apna country choose karo 🌍',edit:'Profile badlo',share:'Profile share karo',posts:'posts',followers:'followers',following:'following',follow:'Follow karo',message:'Message',settings:'Settings',logout:'Log out',caption:'Caption likho…',post:'Post karo',search:'Lok labho…',browse:'Bina profile vekho →',tagline:'Apni profile bnao, reel pao, har country de loka naal judo 🌍'},
-zh:{login:'登入',create:'建立個人檔案',username:'用戶名稱',name:'你的名字',password:'密碼（至少6個字元）',country:'選擇你的國家 🌍',edit:'編輯個人檔案',share:'分享個人檔案',posts:'帖子',followers:'粉絲',following:'追蹤中',follow:'追蹤',message:'訊息',settings:'設定',logout:'登出',caption:'寫說明…',post:'發佈',search:'搜尋用戶…',browse:'不登入瀏覽 →',tagline:'建立檔案、發佈短片、連結世界各地的人 🌍'},
-hi:{login:'लॉग इन',create:'प्रोफ़ाइल बनाएं',username:'यूज़रनेम',name:'आपका नाम',password:'पासवर्ड (6+ अक्षर)',country:'अपना देश चुनें 🌍',edit:'प्रोफ़ाइल बदलें',share:'प्रोफ़ाइल शेयर करें',posts:'पोस्ट',followers:'फ़ॉलोअर',following:'फ़ॉलोइंग',follow:'फ़ॉलो करें',message:'मैसेज',settings:'सेटिंग्स',logout:'लॉग आउट',caption:'कैप्शन लिखें…',post:'पोस्ट करें',search:'लोग खोजें…',browse:'बिना प्रोफ़ाइल देखें →',tagline:'अपनी प्रोफ़ाइल बनाएं, रील डालें, हर देश के लोगों से जुड़ें 🌍'}};
-let lang=localStorage.lang||'en', me=null, view='feed', profileUser=null;
+const I={en:{login:'Log in',create:'Create profile',username:'Username',name:'Your name',password:'Password (6+ characters)',edit:'Edit profile',share:'Share profile',posts:'posts',followers:'followers',following:'following',follow:'Follow',message:'Message',settings:'Settings',logout:'Log out',caption:'Write a caption…',post:'Post',search:'Search people…',browse:'Browse without a profile →',tagline:'Create your profile, post reels, connect with people everywhere 🌍'},
+pa:{login:'Log in karo',create:'Profile bnao',username:'Username',name:'Tuhada naam',password:'Password (6+ akhar)',edit:'Profile badlo',share:'Profile share karo',posts:'posts',followers:'followers',following:'following',follow:'Follow karo',message:'Message',settings:'Settings',logout:'Log out',caption:'Caption likho…',post:'Post karo',search:'Lok labho…',browse:'Bina profile vekho →',tagline:'Apni profile bnao, reel pao, har country de loka naal judo 🌍'},
+zh:{login:'登入',create:'建立個人檔案',username:'用戶名稱',name:'你的名字',password:'密碼（至少6個字元）',edit:'編輯個人檔案',share:'分享個人檔案',posts:'帖子',followers:'粉絲',following:'追蹤中',follow:'追蹤',message:'訊息',settings:'設定',logout:'登出',caption:'寫說明…',post:'發佈',search:'搜尋用戶…',browse:'不登入瀏覽 →',tagline:'建立檔案、發佈短片、連結世界各地的人 🌍'},
+hi:{login:'लॉग इन',create:'प्रोफ़ाइल बनाएं',username:'यूज़रनेम',name:'आपका नाम',password:'पासवर्ड (6+ अक्षर)',edit:'प्रोफ़ाइल बदलें',share:'प्रोफ़ाइल शेयर करें',posts:'पोस्ट',followers:'फ़ॉलोअर',following:'फ़ॉलोइंग',follow:'फ़ॉलो करें',message:'मैसेज',settings:'सेटिंग्स',logout:'लॉग आउट',caption:'कैप्शन लिखें…',post:'पोस्ट करें',search:'लोग खोजें…',browse:'बिना प्रोफ़ाइल देखें →',tagline:'अपनी प्रोफ़ाइल बनाएं, रील डालें, हर देश के लोगों से जुड़ें 🌍'}};
+let lang=localStorage.lang||'en', me=null, view='feed', viewArg=null, profileUser=null, profilePosts=[], profileTab='grid', feedStories=[], lastTap={};
 const MUSIC=[['bhangra-beat','🥁 Bhangra Beat'],['dhol-dhamaka','🔥 Dhol Dhamaka'],['tumbi-tune','🎸 Tumbi Tune'],['punjabi-party','🎉 Punjabi Party'],['romantic-slow','❤️ Romantic Slow'],['comedy-fun','😂 Comedy Fun']];
 const musicName=id=>(MUSIC.find(m=>m[0]===id)||[])[1]||'';
-let chosenMusic='', previewAudio=null;
+let chosenMusic='', previewAudio=null, navDepth=0;
+const t=k=>(I[lang]||I.en)[k]||k, $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(msg){const d=document.createElement('div');d.className='toast';d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
 function stopMusic(){document.querySelectorAll('audio').forEach(a=>a.pause());if(previewAudio)previewAudio.pause()}
 function pickMusic(id){chosenMusic=id;document.querySelectorAll('.musicrow').forEach(r=>r.classList.toggle('sel',r.dataset.music===id));
  if(previewAudio)previewAudio.pause();
  if(id){previewAudio=new Audio('/music/'+id+'.mp3');previewAudio.loop=true;previewAudio.play().catch(()=>{})}}
-function tapMedia(el){const box=el.closest('.post,.reel');const a=box?box.querySelector('audio'):null;
- if(el.tagName==='VIDEO'){if(a){el.muted=true;if(el.paused){el.play().catch(()=>{});a.play().catch(()=>{})}else{el.pause();a.pause()}}
-  else{el.muted=!el.muted;if(el.paused)el.play()}}
- else if(a){a.paused?a.play().catch(()=>{}):a.pause()}}
-const t=k=>(I[lang]||I.en)[k]||k, $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function api(path,opt={}){opt.headers={...(opt.headers||{}),...(localStorage.token?{Authorization:'Bearer '+localStorage.token}:{})};
  if(opt.json){opt.headers['Content-Type']='application/json';opt.body=JSON.stringify(opt.json);delete opt.json}
  let r=await fetch(path,opt);if(r.status===401&&localStorage.token){delete localStorage.token;delete opt.headers.Authorization;r=await fetch(path,opt)}const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'error');return d}
-function avatar(u,size){return u&&u.avatar?`<img class="avatar" src="${u.avatar}">`:`<span class="avatar" style="display:inline-flex;align-items:center;justify-content:center">${esc((u?.username||'?')[0].toUpperCase())}</span>`}
-function mediaHtml(p,cls='media'){return p.kind==='reel'?`<video class="${cls}" src="${p.media}#t=0.1" preload="metadata" poster="${p.media.replace('-s.mp4','.jpg')}" playsinline loop muted onclick="tapMedia(this)"></video>`:`<img class="${cls}" src="${p.media}" onclick="tapMedia(this)">`}
+function avatar(u){return u&&u.avatar?`<img class="avatar" src="${u.avatar}">`:`<span class="avatar">${esc((u?.username||'?')[0].toUpperCase())}</span>`}
+function poster(p){return p.media.includes('-s.mp4')?` poster="${p.media.replace('-s.mp4','.jpg')}"`:''}
+function mediaHtml(p){const inner=p.kind==='reel'
+ ?`<video src="${p.media}#t=0.1" preload="metadata"${poster(p)} playsinline loop muted></video><span class="soundbtn" onclick="event.stopPropagation();toggleSound(this)">🔇</span>`
+ :`<img class="media" src="${p.media}">`;
+ return `<div class="mediawrap" onclick="tapMedia(event,${p.id})"><div class="bigheart">❤️</div>${inner}</div>`}
 function musicHtml(p){return p.music?`<audio src="/music/${p.music}.mp3" loop preload="none"></audio><div class="caption muted">🎵 ${musicName(p.music)}</div>`:''}
+function toggleSound(btn){const box=btn.closest('.post,.reel,.mediawrap');const v=box.querySelector('video');if(!v)return;
+ v.muted=!v.muted;btn.textContent=v.muted?'🔇':'🔊';if(!v.muted)v.play().catch(()=>{})}
+function tapMedia(ev,id){const wrap=ev.currentTarget;const now=Date.now();
+ if(now-(lastTap[id]||0)<320){lastTap[id]=0;const h=wrap.querySelector('.bigheart');h.classList.remove('pop');void h.offsetWidth;h.classList.add('pop');
+  const post=wrap.closest('.post,.reel');const likeEl=post?post.querySelector('[data-like]'):null;
+  if(me&&likeEl&&likeEl.dataset.liked!=='1')likePost(id,likeEl);return}
+ lastTap[id]=now;
+ setTimeout(()=>{if(lastTap[id]!==now)return;lastTap[id]=0;
+  const box=wrap.closest('.post,.reel')||wrap;const v=wrap.querySelector('video');const a=box.querySelector('audio');
+  if(v){if(a){v.muted=true;if(v.paused){v.play().catch(()=>{});a.play().catch(()=>{})}else{v.pause();a.pause()}}
+   else if(v.paused)v.play().catch(()=>{});else v.pause()}
+  else if(a){a.paused?a.play().catch(()=>{}):a.pause()}},330)}
+function backBar(title){return `<div class="backbar"><button class="backbtn" onclick="goBack()">←</button><b>${esc(title)}</b></div>`}
+function loading(){$('#app').innerHTML='<div class="loadwrap"><div class="spinner"></div>Loading…</div>'}
+function showError(e){$('#app').innerHTML=`<div class="card" style="text-align:center;padding-top:60px"><p style="font-size:44px">😕</p><p class="err">${esc(e.message||'Something went wrong')}</p><button class="primary" onclick="go(view,viewArg,false)">↻ Retry</button></div>`}
+async function run(fn){loading();try{await fn()}catch(e){showError(e)}}
+function setNav(){document.querySelectorAll('#nav span').forEach(s=>s.classList.toggle('on',s.dataset.v===view||(view==='user'&&s.dataset.v==='profile')))}
+function go(v,arg,push=true){stopMusic();closeOverlay();view=v;viewArg=arg??null;setNav();window.scrollTo(0,0);
+ if(push){navDepth++;history.pushState({v,arg:viewArg},'', '#'+v+(viewArg?'/'+encodeURIComponent(viewArg):''));}
+ if(!me&&['create','messages','notifications','settings','admin','profile'].includes(v))return auth('login');
+ ({feed:()=>run(feed),explore:()=>run(explore),reels:()=>run(reels),create:()=>create(),profile:()=>run(()=>profile(me?.username)),user:()=>run(()=>profile(arg)),
+   messages:()=>run(()=>messages(arg)),notifications:()=>run(notifications),settings:()=>settings(),admin:()=>run(admin),
+   post:()=>run(()=>postView(arg)),list:()=>run(()=>listUsers(arg.split(':')[0],arg.split(':')[1]))}[v]||(()=>run(feed)))()}
+function goBack(){if(navDepth>0)history.back();else go('feed')}
+window.addEventListener('popstate',e=>{navDepth=Math.max(0,navDepth-1);closeOverlay();const s=e.state;if(s&&s.v)go(s.v,s.arg,false);else go('feed',null,false)});
+function closeOverlay(){$('#overlay').innerHTML='';if(window._storyTimer)clearInterval(window._storyTimer)}
 async function boot(){try{me=(await api('/api/me')).user;lang=me.lang||lang}catch{me=null}
- $('#nav').style.display=me?'flex':'none'; if(me&&me.avatar)$('#navProfile').innerHTML=`<img src="${me.avatar}">`;
- if(!me&&!['feed','explore','reels','user'].includes(view))return auth(); go(view)}
-function go(v,arg){stopMusic();view=v;({feed,explore,reels,create,profile:()=>profile(me?.username),user:()=>profile(arg),messages:()=>messages(arg),notifications,settings,admin}[v]||feed)()}
+ $('#nav').style.display=me?'flex':'none';if(me&&me.avatar)$('#navProfile').innerHTML=`<img src="${me.avatar}">`;
+ const h=location.hash.replace('#','').split('/');const v=h[0]||'feed';const arg=h[1]?decodeURIComponent(h[1]):null;
+ history.replaceState({v,arg},'',location.hash||'#feed');
+ if(!me&&['create','messages','notifications','settings','admin','profile'].includes(v))return auth('login');
+ go(v,arg,false)}
 function auth(mode='create'){$('#app').innerHTML=`<div class="auth"><img class="logo" src="/logo.png"><h1 style="color:#f5c542;font-style:italic">Saanjh</h1><p>${t('tagline')}</p>
  <select onchange="lang=this.value;localStorage.lang=lang;auth('${mode}')">${['en','pa','zh','hi'].map(l=>`<option ${l===lang?'selected':''} value="${l}">${{en:'🌐 English',pa:'🌐 Punjabi',zh:'🌐 中文',hi:'🌐 हिन्दी'}[l]}</option>`).join('')}</select>
  <div style="display:flex;gap:8px"><button class="${mode==='create'?'gold':''}" style="flex:1" onclick="auth('create')">${t('create')}</button><button class="${mode==='login'?'gold':''}" style="flex:1" onclick="auth('login')">${t('login')}</button></div>
  <input id="u" placeholder="${t('username')}">${mode==='create'?`<input id="n" placeholder="${t('name')}"><select id="c"><option>Hong Kong</option><option>India</option><option>Canada</option><option>China</option><option>United Kingdom</option><option>United States</option><option>Australia</option><option>Pakistan</option><option>Other</option></select>`:''}
- <input id="pw" type="password" placeholder="${t('password')}"><p class="err" id="e"></p>
+ <input id="pw" type="password" placeholder="${t('password')}" onkeydown="if(event.key==='Enter')doAuth('${mode}')"><p class="err" id="e"></p>
  <button class="primary" style="width:100%" onclick="doAuth('${mode}')">${mode==='create'?t('create'):t('login')}</button>
- <p><a href="#" onclick="view='feed';boot();return false" style="color:#aaa">${t('browse')}</a></p>
+ <p><a href="#" onclick="go('feed');return false" style="color:#aaa">${t('browse')}</a></p>
  <p><a href="#" onclick="ownerSetup();return false" style="color:#666;font-size:13px">Owner setup</a></p></div>`}
 function ownerSetup(){$('#app').innerHTML=`<div class="auth"><img class="logo" src="/logo.png"><h1 style="color:#f5c542;font-style:italic">Saanjh</h1><p>Owner password set karo</p>
  <input id="oc" placeholder="Setup code"><input id="opw" type="password" placeholder="New password"><p class="err" id="e"></p>
@@ -71,83 +126,169 @@ async function doOwnerSetup(){try{const d=await api('/api/owner-setup',{method:'
  localStorage.token=d.token;me=d.user;view='profile';boot()}catch(e){$('#e').textContent=e.message}}
 async function doAuth(mode){try{const d=await api('/api/'+(mode==='create'?'signup':'login'),{method:'POST',json:{username:$('#u').value.trim(),name:$('#n')?.value,password:$('#pw').value,country:$('#c')?.value,lang}});
  localStorage.token=d.token;me=d.user;lang=me.lang||lang;view='feed';boot()}catch(e){$('#e').textContent=e.message}}
-async function feed(){const d=await api('/api/feed');
- $('#app').innerHTML=`<div class="stories">${me?`<div class="story" onclick="go('create')"><div class="ring">${me.avatar?`<img src="${me.avatar}">`:`<div class="letter">${esc(me.username[0].toUpperCase())}</div>`}</div>Your story +</div>`:''}
- ${d.stories.map(s=>`<div class="story"><div class="ring">${s.avatar?`<img src="${s.avatar}">`:`<div class="letter">${esc(s.username[0].toUpperCase())}</div>`}</div>${esc(s.username)}</div>`).join('')}</div>
- ${d.posts.map(p=>postHtml(p)).join('')||'<p class="card muted">No posts yet</p>'}`;const io=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target.querySelector('video'),a=e.target.querySelector('audio');
+function observePosts(sel){const io=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target.querySelector('video'),a=e.target.querySelector('audio');
  if(e.isIntersecting){if(v)v.play().catch(()=>{});if(a)a.play().catch(()=>{})}else{if(v)v.pause();if(a)a.pause()}}),{threshold:.5});
- document.querySelectorAll('.post').forEach(v=>io.observe(v))}
+ document.querySelectorAll(sel).forEach(el=>io.observe(el))}
+async function feed(){const d=await api('/api/feed');feedStories=d.stories||[];
+ const seen={};const storyUsers=feedStories.filter(s=>!seen[s.user_id]&&(seen[s.user_id]=1));
+ $('#app').innerHTML=`<div class="stories">${me?`<div class="story" onclick="go('create')"><div class="ring">${me.avatar?`<img src="${me.avatar}">`:`<div class="letter">${esc(me.username[0].toUpperCase())}</div>`}</div>Your story +</div>`:''}
+ ${storyUsers.map(s=>`<div class="story" onclick="openStory(${s.user_id})"><div class="ring">${s.avatar?`<img src="${s.avatar}">`:`<div class="letter">${esc(s.username[0].toUpperCase())}</div>`}</div>${esc(s.username)}</div>`).join('')}</div>
+ ${d.posts.map(p=>postHtml(p)).join('')||'<p class="card muted">No posts yet</p>'}`;
+ observePosts('.post')}
+function openStory(userId){const items=feedStories.filter(s=>s.user_id===userId);if(!items.length)return;let i=0;
+ const show=()=>{const s=items[i];const isVid=/\.(mp4|mov|webm)$/i.test(s.media);
+  $('#overlay').innerHTML=`<div class="modal"><span class="x" onclick="closeOverlay()">✕</span><div class="storyview">
+   <div class="sbar"><i id="sprog"></i></div>
+   <div class="shead">${avatar({username:s.username,avatar:s.avatar})}<b onclick="closeOverlay();go('user','${s.username}')">${esc(s.username)}</b></div>
+   ${isVid?`<video src="${s.media}" autoplay playsinline></video>`:`<img src="${s.media}">`}
+   <div style="position:absolute;inset:0;display:flex"><div style="flex:1" onclick="prevStory()"></div><div style="flex:1" onclick="nextStory()"></div></div>
+  </div></div>`;
+  const bar=$('#sprog');let w=0;clearInterval(window._storyTimer);
+  window._storyTimer=setInterval(()=>{w+=2;if(bar)bar.style.width=w+'%';if(w>=100)nextStory()},100)};
+ window.nextStory=()=>{i++;if(i>=items.length){closeOverlay();return}show()};
+ window.prevStory=()=>{i=Math.max(0,i-1);show()};show()}
 function postHtml(p){return `<article class="post"><div class="head" onclick="go('user','${p.user.username}')">${avatar(p.user)}<b>${esc(p.user.username)}</b><span class="muted">${esc(p.user.country||'')}</span></div>
- ${mediaHtml(p)}${musicHtml(p)}<div class="actions"><span onclick="likePost(${p.id},this)">${p.liked?'❤️':'♡'}</span><span onclick="comments(${p.id})">💬</span><span onclick="sharePost()">✈</span><span style="margin-left:auto" onclick="savePost(${p.id},this)">${p.saved?'🔖':'♡'}</span></div>
- <div class="caption"><b>${p.likes} likes</b><br><b>${esc(p.user.username)}</b> ${esc(p.caption)}<br><span class="muted" onclick="comments(${p.id})">${p.comments} comments</span><div id="c${p.id}"></div></div></article>`}
-async function likePost(id,el){if(!me)return auth('login');const d=await api(`/api/posts/${id}/like`,{method:'POST'});el.textContent=d.post.liked?'❤️':'♡'}
-async function savePost(id,el){if(!me)return auth('login');const d=await api(`/api/posts/${id}/save`,{method:'POST'});el.textContent=d.post.saved?'🔖':'♡'}
-function sharePost(){navigator.share?navigator.share({title:'Saanjh',url:location.href}):alert(location.href)}
-async function comments(id){const d=await api(`/api/posts/${id}/comments`);$(`#c${id}`).innerHTML=d.comments.map(c=>`<div><b>${esc(c.username)}</b> ${esc(c.text)}</div>`).join('')+
- (me?`<div style="display:flex;gap:8px"><input id="ci${id}" placeholder="Comment…"><button class="primary" onclick="addComment(${id})">➤</button></div>`:'')}
-async function addComment(id){await api(`/api/posts/${id}/comments`,{method:'POST',json:{text:$(`#ci${id}`).value}});comments(id)}
-async function reels(){const d=await api('/api/reels');$('#app').innerHTML=`<div class="reelwrap">${d.posts.map(p=>`<div class="reel"><video src="${p.media}" loop playsinline ${p.music?'muted':''} onclick="tapMedia(this)"></video>${p.music?`<audio src="/music/${p.music}.mp3" loop preload="none"></audio>`:''}
- <div class="info"><b onclick="go('user','${p.user.username}')">@${esc(p.user.username)}</b><br>${esc(p.caption)}${p.music?'<br>🎵 '+musicName(p.music):''}<br><span onclick="likePost(${p.id},this)">${p.liked?'❤️':'♡'}</span> ${p.likes} · 💬 ${p.comments}</div></div>`).join('')}</div>`;
- const io=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target.querySelector('video'),a=e.target.querySelector('audio');
- if(e.isIntersecting){v.play().catch(()=>{});if(a)a.play().catch(()=>{})}else{v.pause();if(a)a.pause()}}),{threshold:.6});
- document.querySelectorAll('.reel').forEach(r=>io.observe(r))}
-async function explore(){const q=prompt;$('#app').innerHTML=`<div class="card"><input id="q" placeholder="${t('search')}" oninput="doExplore(this.value)"><div id="res"></div></div>`;doExplore('')}
-async function doExplore(q){const d=await api('/api/explore?q='+encodeURIComponent(q));
- $('#res').innerHTML=d.users.map(u=>`<div class="row" onclick="go('user','${u.username}')">${avatar(u)}<div><b>${esc(u.username)}</b><br><span class="muted">${esc(u.name||'')} · ${esc(u.country||'')}</span></div></div>`).join('')+
- `<div class="grid">${d.posts.map(p=>mediaHtml(p,'')).join('')}</div>`}
-function create(){if(!me)return auth('login');chosenMusic='';$('#app').innerHTML=`<div class="card"><h2>Create</h2>
+ ${mediaHtml(p)}${musicHtml(p)}
+ <div class="actions"><span data-like data-liked="${p.liked?1:0}" onclick="likePost(${p.id},this)">${p.liked?'❤️':'♡'}</span><span onclick="openComments(${p.id})">💬</span><span onclick="sharePost(${p.id})">✈</span><span style="margin-left:auto" onclick="savePost(${p.id},this)">${p.saved?'🔖':'♡'}</span></div>
+ <div class="caption"><b data-likecount="${p.id}">${p.likes} likes</b><br><b onclick="go('user','${p.user.username}')" style="cursor:pointer">${esc(p.user.username)}</b> ${esc(p.caption)}<br><span class="muted" onclick="openComments(${p.id})" style="cursor:pointer">View all ${p.comments} comments</span><div id="c${p.id}"></div></div></article>`}
+async function postView(id){const d=await api('/api/posts/'+id);
+ $('#app').innerHTML=backBar('Post')+postHtml(d.post);observePosts('.post');openComments(id,true)}
+function gridHtml(posts){return `<div class="grid">${posts.map(p=>`<div class="gitem" onclick="go('post',${p.id})">${p.kind==='reel'?`<video src="${p.media}#t=0.1" preload="metadata"${poster(p)} muted playsinline></video><span class="ric">🎬</span>`:`<img src="${p.media}">`}</div>`).join('')}</div>`}
+async function likePost(id,el){if(!me)return auth('login');try{const d=await api(`/api/posts/${id}/like`,{method:'POST'});
+ el.textContent=d.post.liked?'❤️':'♡';el.dataset.liked=d.post.liked?1:0;
+ const c=document.querySelector(`[data-likecount="${id}"]`);if(c)c.textContent=d.post.likes+' likes';
+ const rc=document.querySelector(`[data-reellikecount="${id}"]`);if(rc)rc.textContent=d.post.likes}catch(e){toast(e.message)}}
+async function savePost(id,el){if(!me)return auth('login');try{const d=await api(`/api/posts/${id}/save`,{method:'POST'});
+ el.textContent=d.post.saved?'🔖':'♡';toast(d.post.saved?'Saved 🔖':'Removed')}catch(e){toast(e.message)}}
+async function shareLink(url,title){try{if(navigator.share){await navigator.share({title:title||'Saanjh',url});return}}catch(e){if(e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(url);toast('Link copy ho gaya ✅')}catch{prompt('Link copy karo:',url)}}
+function sharePost(id){shareLink(location.origin+'/#post/'+id,'Saanjh post')}
+function shareProfile(username){shareLink(location.origin+'/#user/'+username,'@'+username+' on Saanjh')}
+async function openComments(id,inline=false){const target=inline?$(`#c${id}`):null;
+ if(!inline)$('#overlay').innerHTML=`<div class="modal" style="background:rgba(0,0,0,.5);justify-content:flex-end" onclick="if(event.target===this)closeOverlay()"><div class="sheet" style="width:100%"><div class="grab"></div><b>Comments</b><div id="sheetc"><div class="loadwrap"><div class="spinner"></div></div></div></div></div>`;
+ const box=inline?target:$('#sheetc');if(!box)return;
+ try{const d=await api(`/api/posts/${id}/comments`);
+  box.innerHTML=(d.comments.map(c=>`<div class="crow">${avatar({username:c.username,avatar:c.avatar})}<div><b onclick="closeOverlay();go('user','${c.username}')" style="cursor:pointer">${esc(c.username)}</b> ${esc(c.text)}</div></div>`).join('')||'<p class="muted">No comments yet. Pehla comment karo!</p>')+
+  (me?`<div style="display:flex;gap:8px;margin-top:10px;align-items:center">${avatar(me)}<input id="ci${id}" placeholder="Comment…" style="margin:0" onkeydown="if(event.key==='Enter')addComment(${id},${inline})"><button class="primary" onclick="addComment(${id},${inline})">➤</button></div>`
+      :`<p class="muted"><a href="#" onclick="closeOverlay();auth('login');return false" style="color:#f5c542">Log in</a> to comment</p>`)}
+ catch(e){box.innerHTML=`<p class="err">${esc(e.message)}</p>`}}
+async function addComment(id,inline){const inp=$(`#ci${id}`);const text=inp.value.trim();if(!text)return;inp.disabled=true;
+ try{await api(`/api/posts/${id}/comments`,{method:'POST',json:{text}});openComments(id,inline)}catch(e){toast(e.message);inp.disabled=false}}
+async function reels(){const d=await api('/api/reels');
+ $('#app').innerHTML=d.posts.length?`<div class="reelwrap">${d.posts.map(p=>`<div class="reel">
+  <div class="mediawrap" style="height:100%" onclick="tapMedia(event,${p.id})"><div class="bigheart">❤️</div><video src="${p.media}" loop playsinline ${p.music?'muted':''} preload="metadata"${poster(p)} style="height:100%"></video><span class="soundbtn" style="bottom:96px" onclick="event.stopPropagation();toggleSound(this)">${p.music?'🔇':'🔇'}</span></div>
+  ${p.music?`<audio src="/music/${p.music}.mp3" loop preload="none"></audio>`:''}
+  <div class="info"><b onclick="go('user','${p.user.username}')" style="cursor:pointer">@${esc(p.user.username)}</b><br>${esc(p.caption)}${p.music?'<br>🎵 '+musicName(p.music):''}</div>
+  <div class="rail"><div><span data-like data-liked="${p.liked?1:0}" onclick="likePost(${p.id},this)">${p.liked?'❤️':'♡'}</span><small data-reellikecount="${p.id}">${p.likes}</small></div>
+  <div><span onclick="openComments(${p.id})">💬</span><small>${p.comments}</small></div>
+  <div><span onclick="sharePost(${p.id})">✈</span><small>Share</small></div>
+  <div><span onclick="savePost(${p.id},this)">${p.saved?'🔖':'♡'}</span><small>Save</small></div></div></div>`).join('')}</div>`
+ :'<p class="card muted">No reels yet</p>';
+ observePosts('.reel')}
+async function explore(){const q=viewArg||'';
+ $('#app').innerHTML=backBar('Explore')+`<div class="card"><input id="q" placeholder="${t('search')}" value="${esc(q)}" oninput="doExplore(this.value)"><div id="res"><div class="loadwrap"><div class="spinner"></div></div></div></div>`;
+ await doExplore(q)}
+let exploreSeq=0;
+async function doExplore(q){const seq=++exploreSeq;const d=await api('/api/explore?q='+encodeURIComponent(q));
+ if(seq!==exploreSeq||!$('#res'))return;
+ $('#res').innerHTML=(d.users.length?d.users.map(u=>`<div class="row">${avatar(u)}<div class="grow" onclick="go('user','${u.username}')"><b>${esc(u.username)}</b><br><span class="muted">${esc(u.name||'')} · ${esc(u.country||'')}</span></div>${me&&me.username!==u.username?`<button class="${u.following?'':'primary'}" onclick="followExplore('${u.username}',this)">${u.following?'Following':u.requested?'Requested':t('follow')}</button>`:''}</div>`).join(''):'<p class="muted">No people found</p>')+
+ (d.posts.length?gridHtml(d.posts):'')}
+async function followExplore(u,btn){if(!me)return auth('login');btn.disabled=true;
+ try{const d=await api(`/api/users/${u}/follow`,{method:'POST'});
+  btn.textContent=d.following?'Following':d.requested?'Requested':t('follow');btn.className=d.following?'':'primary'}catch(e){toast(e.message)}
+ btn.disabled=false}
+function create(){if(!me)return auth('login');chosenMusic='';
+ $('#app').innerHTML=backBar('Create')+`<div class="card">
  <select id="kind"><option value="post">Photo / Reel post</option><option value="story">Story</option></select>
- <input id="file" type="file" accept="image/*,video/*"><textarea id="cap" placeholder="${t('caption')}"></textarea>
+ <input id="file" type="file" accept="image/*,video/*" onchange="previewFile(this)">
+ <div id="prev"></div>
+ <textarea id="cap" placeholder="${t('caption')}"></textarea>
  <h3>🎵 Music lao</h3>
  <div class="musicrow sel" data-music="" onclick="pickMusic('')"><b>🚫 No music</b></div>
  ${MUSIC.map(m=>`<div class="musicrow" data-music="${m[0]}" onclick="pickMusic('${m[0]}')"><b>${m[1]}</b><span>▶</span></div>`).join('')}
- <p class="err" id="e"></p>
- <button class="primary" style="width:100%" onclick="doCreate()">${t('post')}</button></div>`}
-async function doCreate(){const f=$('#file').files[0];if(!f)return $('#e').textContent='Photo/video choose karo';
- stopMusic();const fd=new FormData();fd.append('file',f);fd.append('caption',$('#cap').value);fd.append('kind',$('#kind').value);fd.append('music',chosenMusic);
- try{await api('/api/posts',{method:'POST',body:fd});go('feed')}catch(e){$('#e').textContent=e.message}}
-async function profile(username){if(!username)return auth('login');const d=await api('/api/users/'+username);const u=d.user;profileUser=u;const own=me&&me.id===u.id;
- $('#app').innerHTML=`<div class="profile"><div class="prow"><div class="ring" style="width:86px;height:86px" ${own?'onclick="photoPick()"':''}>${u.avatar?`<img src="${u.avatar}">`:`<div class="letter">${esc(u.username[0].toUpperCase())}</div>`}</div>
- <div class="counts"><div onclick="listUsers('${u.username}','followers')"><b>${u.followers}</b>${t('followers')}</div><div onclick="listUsers('${u.username}','following')"><b>${u.following}</b>${t('following')}</div><div><b>${u.posts}</b>${t('posts')}</div></div></div>
- <h3>${esc(u.name||u.username)}</h3><p>${esc(u.bio||'')}</p><p class="muted">${esc(u.country||'')}</p>
- ${own?`<div style="display:flex;gap:8px"><button style="flex:1" onclick="go('settings')">${t('edit')}</button><button style="flex:1" onclick="sharePost()">${t('share')}</button></div>${me.is_owner?`<button class="gold" style="width:100%;margin-top:8px" onclick="go('admin')">👑 Owner</button>`:''}<input id="photo" type="file" accept="image/*" hidden onchange="uploadPhoto(this)">`
- :`<div style="display:flex;gap:8px"><button class="primary" style="flex:1" onclick="followUser('${u.username}')">${d.following?'Following':d.requested?'Requested':t('follow')}</button><button style="flex:1" onclick="go('messages','${u.username}')">${t('message')}</button></div>`}
- <div class="stories"><div class="story"><div class="ring"><div class="letter">＋</div></div>New</div></div></div>
- <div class="tabs"><span>▦</span><span>🎬</span><span>👤</span></div>
- ${d.private?'<p class="card muted">🔒 Private account — follow to see posts</p>':`<div class="grid">${d.posts.map(p=>mediaHtml(p,'')).join('')}</div>`}`}
+ <div class="prog" id="prog"><i id="progf"></i></div><p class="err" id="e"></p>
+ <button class="primary" id="postbtn" style="width:100%" onclick="doCreate()">${t('post')}</button></div>`}
+function previewFile(input){const f=input.files[0];if(!f)return;const url=URL.createObjectURL(f);
+ $('#prev').innerHTML=f.type.startsWith('video')?`<video src="${url}" controls playsinline style="width:100%;max-height:50vh;border-radius:12px"></video>`:`<img src="${url}" style="width:100%;max-height:50vh;object-fit:cover;border-radius:12px">`}
+function doCreate(){const f=$('#file').files[0];if(!f)return $('#e').textContent='Photo/video choose karo';
+ stopMusic();const btn=$('#postbtn');btn.disabled=true;btn.textContent='Upload ho riha…';
+ const prog=$('#prog'),fill=$('#progf');prog.style.display='block';
+ const fd=new FormData();fd.append('file',f);fd.append('caption',$('#cap').value);fd.append('kind',$('#kind').value);fd.append('music',chosenMusic);
+ const xhr=new XMLHttpRequest();xhr.open('POST','/api/posts');
+ if(localStorage.token)xhr.setRequestHeader('Authorization','Bearer '+localStorage.token);
+ xhr.upload.onprogress=e=>{if(e.lengthComputable)fill.style.width=Math.round(e.loaded/e.total*100)+'%'};
+ xhr.onload=()=>{btn.disabled=false;btn.textContent=t('post');prog.style.display='none';
+  if(xhr.status>=200&&xhr.status<300){toast('Post ho gaya ✅');go('feed')}
+  else{let m='Upload fail';try{m=JSON.parse(xhr.responseText).error||m}catch{};$('#e').textContent=m}};
+ xhr.onerror=()=>{btn.disabled=false;btn.textContent=t('post');prog.style.display='none';$('#e').textContent='Internet check karo, fer try karo'};
+ xhr.send(fd)}
+async function profile(username){if(!username)return auth('login');const d=await api('/api/users/'+username);const u=d.user;profileUser=u;profilePosts=d.posts||[];profileTab='grid';
+ const own=me&&me.id===u.id;
+ $('#app').innerHTML=(own?'':backBar(u.username))+`<div class="profile"><div class="prow">
+  <div class="ring" style="width:86px;height:86px" onclick="avatarTap(${own?1:0})">${u.avatar?`<img src="${u.avatar}">`:`<div class="letter">${esc(u.username[0].toUpperCase())}</div>`}</div>
+  <div class="counts"><div onclick="go('list','${u.username}:followers')"><b>${u.followers}</b>${t('followers')}</div><div onclick="go('list','${u.username}:following')"><b>${u.following}</b>${t('following')}</div><div onclick="document.querySelector('.tabs').scrollIntoView({behavior:'smooth'})"><b>${u.posts}</b>${t('posts')}</div></div></div>
+  <h3 style="margin:12px 0 2px">${esc(u.name||u.username)}</h3><p style="margin:2px 0">${esc(u.bio||'')}</p><p class="muted" style="margin:2px 0">${esc(u.country||'')}</p>
+  ${own?`<div style="display:flex;gap:8px;margin-top:10px"><button style="flex:1" onclick="go('settings')">${t('edit')}</button><button style="flex:1" onclick="shareProfile('${u.username}')">${t('share')}</button></div>${me.is_owner?`<button class="gold" style="width:100%;margin-top:8px" onclick="go('admin')">👑 Owner</button>`:''}<input id="photo" type="file" accept="image/*" hidden onchange="uploadPhoto(this)">`
+  :`<div style="display:flex;gap:8px;margin-top:10px"><button id="followbtn" class="${d.following?'':'primary'}" style="flex:1" onclick="followUser('${u.username}')">${d.following?'Following':d.requested?'Requested':t('follow')}</button><button style="flex:1" onclick="go('messages','${u.username}')">${t('message')}</button><button onclick="shareProfile('${u.username}')">✈</button></div>`}
+  <div class="stories" style="padding-left:0"><div class="story" onclick="go('create')"><div class="ring"><div class="letter">＋</div></div>New</div></div></div>
+  <div class="tabs"><span data-tab="grid" class="on" onclick="profileTabSet('grid')">▦</span><span data-tab="reels" onclick="profileTabSet('reels')">🎬</span><span data-tab="tagged" onclick="profileTabSet('tagged')">👤</span></div>
+  <div id="pgrid">${d.private?'<p class="card muted">🔒 Private account — follow to see posts</p>':gridHtml(profilePosts)||'<p class="card muted">No posts yet</p>'}</div>`;
+ if(!d.private&&!profilePosts.length)$('#pgrid').innerHTML='<p class="card muted">No posts yet</p>'}
+function profileTabSet(tab){profileTab=tab;document.querySelectorAll('.tabs span').forEach(s=>s.classList.toggle('on',s.dataset.tab===tab));
+ const box=$('#pgrid');if(!box)return;
+ if(tab==='tagged'){box.innerHTML='<p class="card muted">No tagged posts yet</p>';return}
+ const posts=tab==='reels'?profilePosts.filter(p=>p.kind==='reel'):profilePosts;
+ box.innerHTML=posts.length?gridHtml(posts):`<p class="card muted">No ${tab==='reels'?'reels':'posts'} yet</p>`}
+function avatarTap(own){const u=profileUser;if(!u)return;
+ if(u.avatar){$('#overlay').innerHTML=`<div class="modal" onclick="if(event.target===this)closeOverlay()"><span class="x" onclick="closeOverlay()">✕</span><img class="big" src="${u.avatar}">${own?`<button class="primary" style="margin-top:16px" onclick="closeOverlay();photoPick()">Change photo</button>`:''}</div>`}
+ else if(own)photoPick()}
 function photoPick(){$('#photo').click()}
-async function uploadPhoto(input){const fd=new FormData();fd.append('file',input.files[0]);const d=await api('/api/profile/photo',{method:'POST',body:fd});me=d.user;boot();profile(me.username)}
-async function followUser(u){if(!me)return auth('login');await api(`/api/users/${u}/follow`,{method:'POST'});profile(u)}
-async function listUsers(u,kind){const d=await api(`/api/users/${u}/${kind}`);$('#app').innerHTML=`<h3 class="card">${kind}</h3>`+d.users.map(x=>`<div class="row" onclick="go('user','${x.username}')">${avatar(x)}<b>${esc(x.username)}</b></div>`).join('')}
+async function uploadPhoto(input){if(!input.files[0])return;const fd=new FormData();fd.append('file',input.files[0]);
+ try{const d=await api('/api/profile/photo',{method:'POST',body:fd});me=d.user;toast('Photo lag gayi ✅');
+  $('#navProfile').innerHTML=`<img src="${me.avatar}">`;profile(me.username)}catch(e){toast(e.message)}}
+async function followUser(u){if(!me)return auth('login');const btn=$('#followbtn');if(btn)btn.disabled=true;
+ try{await api(`/api/users/${u}/follow`,{method:'POST'});profile(u)}catch(e){toast(e.message);if(btn)btn.disabled=false}}
+async function listUsers(u,kind){const d=await api(`/api/users/${u}/${kind}`);
+ $('#app').innerHTML=backBar(kind==='followers'?'Followers':'Following')+
+ (d.users.length?d.users.map(x=>`<div class="row" onclick="go('user','${x.username}')">${avatar(x)}<div class="grow"><b>${esc(x.username)}</b><br><span class="muted">${esc(x.name||'')}</span></div></div>`).join('')
+ :`<p class="card muted">No ${kind} yet</p>`)}
 async function notifications(){if(!me)return auth('login');const d=await api('/api/notifications');
- $('#app').innerHTML='<h3 class="card">Notifications</h3>'+(d.notifications.map(n=>`<div class="row">${avatar({username:n.username||'?',avatar:n.avatar})}<div>${esc(n.text)}${n.type==='follow_request'?`<br><button class="primary" onclick="fr(${n.actor_id},'approve')">Approve</button> <button onclick="fr(${n.actor_id},'reject')">Reject</button>`:''}</div></div>`).join('')||'<p class="card muted">No notifications</p>')}
+ $('#app').innerHTML=backBar('Notifications')+(d.notifications.length?d.notifications.map(n=>`<div class="row" ${n.username?`onclick="go('user','${n.username}')"` :''}>${avatar({username:n.username||'?',avatar:n.avatar})}<div class="grow">${esc(n.text)}${n.type==='follow_request'?`<br><button class="primary" onclick="event.stopPropagation();fr(${n.actor_id},'approve')">Approve</button> <button onclick="event.stopPropagation();fr(${n.actor_id},'reject')">Reject</button>`:''}</div></div>`).join('')
+ :'<p class="card muted">No notifications</p>')}
 async function fr(id,a){await api(`/api/follow-requests/${id}/${a}`,{method:'POST'});notifications()}
 async function messages(username){if(!me)return auth('login');
- if(!username){const d=await api('/api/messages');$('#app').innerHTML='<h3 class="card">Messages</h3>'+(d.conversations.map(c=>`<div class="row" onclick="go('messages','${c.username}')">${avatar(c)}<div><b>${esc(c.username)}</b><br><span class="muted">${esc(c.last||'')}</span></div></div>`).join('')||'<p class="card muted">No messages yet. Open a profile → Message.</p>');return}
+ if(!username){const d=await api('/api/messages');
+  $('#app').innerHTML=backBar('Messages')+(d.conversations.length?d.conversations.map(c=>`<div class="row" onclick="go('messages','${c.username}')">${avatar(c)}<div class="grow"><b>${esc(c.username)}</b><br><span class="muted">${esc(c.last||'')}</span></div></div>`).join('')
+  :'<p class="card muted">No messages yet. Open a profile → Message.</p>');return}
  const d=await api('/api/messages/'+username);
- $('#app').innerHTML=`<h3 class="card">${esc(d.user.username)}</h3><div id="thread">${d.messages.map(m=>`<div class="msg ${m.from_id===me.id?'me':''}">${esc(m.text)}</div>`).join('')}</div>
- <div class="card" style="display:flex;gap:8px"><input id="mt" placeholder="Message…"><button class="primary" onclick="sendMsg('${username}')">➤</button></div>`}
-async function sendMsg(u){await api('/api/messages/'+u,{method:'POST',json:{text:$('#mt').value}});messages(u)}
+ $('#app').innerHTML=backBar(d.user.username)+`<div id="thread" style="padding:8px 0">${d.messages.map(m=>`<div class="msg ${m.from_id===me.id?'me':''}">${esc(m.text)}</div>`).join('')||'<p class="card muted">Message karo 👋</p>'}</div>
+ <div class="card" style="display:flex;gap:8px;position:sticky;bottom:64px;background:#000"><input id="mt" placeholder="Message…" style="margin:0" onkeydown="if(event.key==='Enter')sendMsg('${username}')"><button class="primary" onclick="sendMsg('${username}')">➤</button></div>`;
+ window.scrollTo(0,document.body.scrollHeight)}
+async function sendMsg(u){const inp=$('#mt');const text=inp.value.trim();if(!text)return;inp.disabled=true;
+ try{await api('/api/messages/'+u,{method:'POST',json:{text}});messages(u)}catch(e){toast(e.message);inp.disabled=false}}
 async function admin(){if(!me)return auth('login');if(!me.is_owner)return go('profile');
- try{const d=await api('/api/admin/stats');
- $('#app').innerHTML=`<div class="card"><button onclick="go('profile')">← Back</button><h2>👑 Owner</h2>
+ const d=await api('/api/admin/stats');
+ $('#app').innerHTML=backBar('👑 Owner')+`<div class="card">
  <div style="text-align:center;padding:10px 0"><div style="font-size:56px;font-weight:800;color:#f5c542;line-height:1">${d.totalUsers}</div><div class="muted">Total users · kul lok</div></div>
  <div style="display:flex;gap:8px;text-align:center"><div style="flex:1"><b style="font-size:24px">${d.totalPosts}</b><br><span class="muted">Posts</span></div><div style="flex:1"><b style="font-size:24px">${d.totalReels}</b><br><span class="muted">Reels</span></div></div></div>
  <h3 class="card">Users (${d.users.length})</h3>`+
- d.users.map(u=>`<div class="row" onclick="go('user','${u.username}')">${avatar(u)}<div><b>${esc(u.username)}${u.is_owner?' 👑':''}</b><br><span class="muted">${esc(u.name||'')} · ${esc(u.country||'')}</span><br><span class="muted">${u.posts} posts · ${u.followers} followers${u.joined?' · joined '+new Date(u.joined).toLocaleDateString():''}</span></div></div>`).join('')}
- catch(e){$('#app').innerHTML=`<div class="card"><button onclick="go('profile')">← Back</button><p class="err">${esc(e.message)}</p></div>`}}
-function settings(){if(!me)return auth('login');$('#app').innerHTML=`<div class="card"><h2>${t('settings')}</h2>
+ d.users.map(u=>`<div class="row" onclick="go('user','${u.username}')">${avatar(u)}<div class="grow"><b>${esc(u.username)}${u.is_owner?' 👑':''}</b><br><span class="muted">${esc(u.name||'')} · ${esc(u.country||'')}</span><br><span class="muted">${u.posts} posts · ${u.followers} followers${u.joined?' · joined '+new Date(u.joined).toLocaleDateString():''}</span></div></div>`).join('')}
+function settings(){if(!me)return auth('login');
+ $('#app').innerHTML=backBar(t('settings'))+`<div class="card">
  ${me.is_owner?`<button class="gold" style="width:100%" onclick="go('admin')">👑 Owner</button>`:''}
+ <div style="text-align:center;margin:14px 0"><div class="ring" style="width:86px;height:86px" onclick="document.querySelector('#sphoto').click()">${me.avatar?`<img src="${me.avatar}">`:`<div class="letter">${esc(me.username[0].toUpperCase())}</div>`}</div>
+ <button style="margin-top:8px" onclick="document.querySelector('#sphoto').click()">Change photo</button>
+ <input id="sphoto" type="file" accept="image/*" hidden onchange="uploadPhoto(this)"></div>
  <label>Name<input id="sn" value="${esc(me.name||'')}"></label><label>Bio<textarea id="sb">${esc(me.bio||'')}</textarea></label>
  <label>Country<input id="sc" value="${esc(me.country||'')}"></label>
- <label>Language<select id="sl">${['en','pa','zh','hi'].map(l=>`<option ${l===me.lang?'selected':''} value="${l}">${l}</option>`).join('')}</select></label>
+ <label>Language<select id="sl">${['en','pa','zh','hi'].map(l=>`<option ${l===me.lang?'selected':''} value="${l}">${{en:'English',pa:'Punjabi',zh:'中文',hi:'हिन्दी'}[l]}</option>`).join('')}</select></label>
  <label>Privacy<select id="sp"><option value="public" ${me.privacy!=='private'?'selected':''}>Public</option><option value="private" ${me.privacy==='private'?'selected':''}>Private</option></select></label>
  <button class="primary" style="width:100%" onclick="saveSettings()">Save</button>
  <h3>Password</h3><input id="op" type="password" placeholder="Old password"><input id="np" type="password" placeholder="New password">
  <button style="width:100%" onclick="changePw()">Change password</button><p class="err" id="e"></p>
  <button style="width:100%;color:#ff6b6b" onclick="localStorage.removeItem('token');me=null;view='feed';boot()">${t('logout')}</button></div>`}
-async function saveSettings(){const d=await api('/api/profile',{method:'PUT',json:{name:$('#sn').value,bio:$('#sb').value,country:$('#sc').value,lang:$('#sl').value,privacy:$('#sp').value}});
- me=d.user;lang=me.lang;localStorage.lang=lang;alert('Settings saved ✅');profile(me.username)}
-async function changePw(){try{await api('/api/password',{method:'POST',json:{oldPassword:$('#op').value,newPassword:$('#np').value}});alert('Password changed ✅')}catch(e){$('#e').textContent=e.message}}
+async function saveSettings(){try{const d=await api('/api/profile',{method:'PUT',json:{name:$('#sn').value,bio:$('#sb').value,country:$('#sc').value,lang:$('#sl').value,privacy:$('#sp').value}});
+ me=d.user;lang=me.lang;localStorage.lang=lang;toast('Settings saved ✅');go('profile')}catch(e){toast(e.message)}}
+async function changePw(){try{await api('/api/password',{method:'POST',json:{oldPassword:$('#op').value,newPassword:$('#np').value}});toast('Password changed ✅')}catch(e){$('#e').textContent=e.message}}
 boot();
 </script></body></html>
