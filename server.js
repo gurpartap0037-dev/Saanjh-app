@@ -1,6 +1,6 @@
 // Saanjh standalone server — zero dependencies (Node 22+ built-ins only)
 // DB: SQLite via node:sqlite (swap DATABASE layer for Postgres when hosted at scale)
-const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib');
 const { DatabaseSync } = require('node:sqlite');
 const PORT = process.env.PORT || 8080;
 const ROOT = __dirname, PUB = path.join(ROOT, 'public'), DATA = process.env.DATA_DIR || path.join(ROOT, 'data'), UP = path.join(DATA, 'uploads');
@@ -9,7 +9,10 @@ fs.mkdirSync(UP, { recursive: true });
 try { const seedDir = path.join(ROOT, 'data', 'uploads'); if (seedDir !== UP && fs.existsSync(seedDir)) for (const f of fs.readdirSync(seedDir)) { const d = path.join(UP, f); if (!fs.existsSync(d)) fs.copyFileSync(path.join(seedDir, f), d); } } catch {}
 const SECRET = process.env.SESSION_SECRET || (() => { const f = path.join(DATA, '.secret'); if (fs.existsSync(f)) return fs.readFileSync(f, 'utf8'); const s = crypto.randomBytes(32).toString('hex'); fs.writeFileSync(f, s, { mode: 0o600 }); return s; })();
 const db = new DatabaseSync(process.env.DB_PATH || path.join(DATA, 'saanjh.db'));
-db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
+// Speed: prepared-statement cache (har request te query dobara prepare nahi hundi)
+const _stmts = new Map(), _prepare = db.prepare.bind(db);
+db.prepare = sql => { let st = _stmts.get(sql); if (!st) { st = _prepare(sql); if (_stmts.size < 400) _stmts.set(sql, st); } return st; };
+db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA synchronous=NORMAL; PRAGMA cache_size=-8000; PRAGMA temp_store=MEMORY; PRAGMA mmap_size=67108864;
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT, pass TEXT, avatar TEXT, bio TEXT DEFAULT '', country TEXT DEFAULT '', lang TEXT DEFAULT 'en', privacy TEXT DEFAULT 'public', is_owner INTEGER DEFAULT 0, created INTEGER);
 CREATE TABLE IF NOT EXISTS posts(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), kind TEXT, media TEXT, caption TEXT DEFAULT '', created INTEGER);
 CREATE TABLE IF NOT EXISTS stories(id INTEGER PRIMARY KEY, user_id INTEGER, media TEXT, created INTEGER);
@@ -47,6 +50,15 @@ db.exec(`CREATE TABLE IF NOT EXISTS blocks(blocker INTEGER, blocked INTEGER, PRI
 CREATE TABLE IF NOT EXISTS close_friends(user_id INTEGER, friend_id INTEGER, PRIMARY KEY(user_id,friend_id));
 CREATE TABLE IF NOT EXISTS collections(id INTEGER PRIMARY KEY, user_id INTEGER, name TEXT, created INTEGER);
 CREATE TABLE IF NOT EXISTS collection_posts(collection_id INTEGER, post_id INTEGER, PRIMARY KEY(collection_id,post_id));`);
+db.exec(`CREATE INDEX IF NOT EXISTS idx_posts_created ON posts(created DESC,id DESC);
+CREATE INDEX IF NOT EXISTS idx_posts_user ON posts(user_id,created DESC);
+CREATE INDEX IF NOT EXISTS idx_posts_kind ON posts(kind,created DESC);
+CREATE INDEX IF NOT EXISTS idx_stories_created ON stories(created DESC);
+CREATE INDEX IF NOT EXISTS idx_comments_post ON comments(post_id,created);
+CREATE INDEX IF NOT EXISTS idx_follows_following ON follows(following);
+CREATE INDEX IF NOT EXISTS idx_messages_to ON messages(to_id,seen,created DESC);
+CREATE INDEX IF NOT EXISTS idx_messages_pair ON messages(from_id,to_id,created DESC);
+CREATE INDEX IF NOT EXISTS idx_notif_user ON notifications(user_id,seen,created DESC);`);
 const NOTIF_TYPES = ['like','comment','follow','message','mention','live','story'];
 const defaultSettings = () => ({ notif: Object.fromEntries(NOTIF_TYPES.map(k => [k, true])), activity_status: true, story_replies: 'everyone', comments: 'everyone', theme: 'dark' });
 function userSettings(u) { const d = defaultSettings(); let raw = {};
@@ -107,11 +119,15 @@ const notify = (uid, actor, type, ref, text) => { if (uid === actor) return;
 const mentionsIn = text => [...new Set([...String(text||'').matchAll(/@([a-z0-9._]{3,30})/gi)].map(m=>m[1].toLowerCase()))];
 function notifyMentions(text, actor, ref, where) { for (const name of mentionsIn(text)) { const u=db.prepare('SELECT id FROM users WHERE username=?').get(name); if(u) notify(u.id, actor.id, 'mention', ref, actor.username+' mentioned you in '+where); } }
 const hashtagsIn = text => [...new Set([...String(text||'').matchAll(/#([\p{L}\p{N}_]{1,50})/gu)].map(m=>m[1].toLowerCase()))];
-function trendingHashtags(viewer, limit=12) { const counts=new Map();
+const _trendCache = new Map();
+function trendingHashtags(viewer, limit=12) { const ck = (viewer ? viewer.id : 0) + ':' + limit; const hit = _trendCache.get(ck); if (hit && now() - hit.at < 60e3) return hit.v; const v = trendingHashtagsRaw(viewer, limit); _trendCache.set(ck, { at: now(), v }); return v; }
+function trendingHashtagsRaw(viewer, limit=12) { const counts=new Map();
  for(const post of db.prepare('SELECT caption,user_id FROM posts WHERE COALESCE(archived,0)=0 ORDER BY created DESC LIMIT 500').all()){ const o=db.prepare('SELECT * FROM users WHERE id=?').get(post.user_id); if(!o||!canSee(viewer,o))continue;
   for(const tag of hashtagsIn(post.caption)) counts.set(tag,(counts.get(tag)||0)+1); }
  return [...counts].map(([tag,count])=>({tag,count})).sort((a,b)=>b.count-a.count).slice(0,limit); }
-function suggestedUsers(viewer, limit=12) { const rows=db.prepare('SELECT * FROM users WHERE id<>? AND COALESCE(deactivated,0)=0').all(viewer?viewer.id:-1).filter(u=>!viewer||!isBlockedPair(viewer.id,u.id));
+const _sugCache = new Map();
+function suggestedUsers(viewer, limit=12) { const ck = (viewer ? viewer.id : 0) + ':' + limit; const hit = _sugCache.get(ck); if (hit && now() - hit.at < 60e3) return hit.v; const v = suggestedUsersRaw(viewer, limit); _sugCache.set(ck, { at: now(), v }); return v; }
+function suggestedUsersRaw(viewer, limit=12) { const rows=db.prepare('SELECT * FROM users WHERE id<>? AND COALESCE(deactivated,0)=0').all(viewer?viewer.id:-1).filter(u=>!viewer||!isBlockedPair(viewer.id,u.id));
  return rows.filter(u=>!viewer||!db.prepare('SELECT 1 FROM follows WHERE follower=? AND following=?').get(viewer.id,u.id))
   .map(u=>{ const mutual=viewer?db.prepare('SELECT COUNT(*) c FROM follows a JOIN follows b ON a.following=b.following WHERE a.follower=? AND b.follower=?').get(viewer.id,u.id).c:0;
    const followers=db.prepare('SELECT COUNT(*) c FROM follows WHERE following=?').get(u.id).c;
@@ -128,6 +144,36 @@ function postRow(p, viewer) { const u = db.prepare('SELECT * FROM users WHERE id
   comments: db.prepare('SELECT COUNT(*) c FROM comments WHERE post_id=?').get(p.id).c,
   liked: viewer ? !!db.prepare('SELECT 1 FROM likes WHERE post_id=? AND user_id=?').get(p.id, viewer.id) : false,
   saved: viewer ? !!db.prepare('SELECT 1 FROM saves WHERE post_id=? AND user_id=?').get(p.id, viewer.id) : false }; }
+// Speed: batch version — 20 posts layi ~6 queries, pehla har post te 9+ queries c (N+1)
+function pubMany(users) { const ids = [...new Set(users.filter(Boolean).map(u => u.id))]; const out = new Map();
+  if (!ids.length) return out;
+  const ph = ids.map(() => '?').join(',');
+  const cnt = (sql) => { const m = new Map(); for (const r of db.prepare(sql).all(...ids)) m.set(r.k, r.c); return m; };
+  const posts = cnt(`SELECT user_id k,COUNT(*) c FROM posts WHERE COALESCE(archived,0)=0 AND user_id IN (${ph}) GROUP BY user_id`);
+  const views = cnt(`SELECT user_id k,COALESCE(SUM(views),0) c FROM posts WHERE user_id IN (${ph}) GROUP BY user_id`);
+  const fol = cnt(`SELECT following k,COUNT(*) c FROM follows WHERE following IN (${ph}) GROUP BY following`);
+  const fing = cnt(`SELECT follower k,COUNT(*) c FROM follows WHERE follower IN (${ph}) GROUP BY follower`);
+  for (const u of users) { if (!u || out.has(u.id)) continue; const live = liveOfUser(u.id);
+    out.set(u.id, { id: u.id, username: u.username, name: u.name, avatar: u.avatar, bio: u.bio, country: u.country, lang: u.lang, privacy: u.privacy, is_owner: !!u.is_owner,
+      is_live: !!live, live_id: live ? live.id : null, is_online: isOnline(u),
+      last_seen: userSettings(u).activity_status ? (u.last_seen || null) : null, deactivated: !!u.deactivated,
+      posts: posts.get(u.id) || 0, total_views: views.get(u.id) || 0, followers: fol.get(u.id) || 0, following: fing.get(u.id) || 0 }); }
+  return out; }
+function postRows(rows, viewer) { if (!rows.length) return [];
+  const ids = rows.map(r => r.id), ph = ids.map(() => '?').join(',');
+  const cnt = (sql) => { const m = new Map(); for (const r of db.prepare(sql).all(...ids)) m.set(r.k, r.c); return m; };
+  const likes = cnt(`SELECT post_id k,COUNT(*) c FROM likes WHERE post_id IN (${ph}) GROUP BY post_id`);
+  const comments = cnt(`SELECT post_id k,COUNT(*) c FROM comments WHERE post_id IN (${ph}) GROUP BY post_id`);
+  const liked = viewer ? new Set(db.prepare(`SELECT post_id FROM likes WHERE user_id=? AND post_id IN (${ph})`).all(viewer.id, ...ids).map(r => r.post_id)) : new Set();
+  const saved = viewer ? new Set(db.prepare(`SELECT post_id FROM saves WHERE user_id=? AND post_id IN (${ph})`).all(viewer.id, ...ids).map(r => r.post_id)) : new Set();
+  const uids = [...new Set(rows.map(r => r.user_id))];
+  const users = new Map(db.prepare(`SELECT * FROM users WHERE id IN (${uids.map(() => '?').join(',')})`).all(...uids).map(u => [u.id, u]));
+  const pubs = pubMany([...users.values()]);
+  return rows.map(p => { const u = users.get(p.user_id);
+    return { ...p, views: p.views || 0, pinned: !!p.pinned, archived: !!p.archived,
+      comments_allowed: u ? audienceOk(viewer, u, userSettings(u).comments) : false, hashtags: hashtagsIn(p.caption),
+      user: pubs.get(p.user_id) || null, likes: likes.get(p.id) || 0, comments: comments.get(p.id) || 0,
+      liked: liked.has(p.id), saved: saved.has(p.id) }; }); }
 // Views: ik viewer (logged user ja guest session) ik post nu 6 ghante vich ik vaar count hunda hai.
 const VIEW_DEDUPE_MS = 6 * 3600e3;
 function recordView(post, viewer, sessionId, req) {
@@ -180,7 +226,12 @@ for (const [f, cap] of seeds) { const old = '/uploads/' + f.replace('-s.mp4', '.
   else if (fs.existsSync(path.join(UP, f)) && !db.prepare('SELECT id FROM posts WHERE media=?').get('/uploads/' + f))
   db.prepare("INSERT INTO posts(user_id,kind,media,caption,created) VALUES(?,'reel',?,?,?)").run(owner.id, '/uploads/' + f, cap, now()); }
 
-function send(res, code, obj) { const b = JSON.stringify(obj); res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type,Authorization', 'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS' }); res.end(b); }
+function send(res, code, obj) { const b = JSON.stringify(obj);
+  const head = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type,Authorization', 'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS' };
+  if (b.length > 1024 && res._req && /gzip/.test(res._req.headers['accept-encoding'] || '')) {
+    const gz = zlib.gzipSync(b, { level: 6 });
+    res.writeHead(code, { ...head, 'Content-Encoding': 'gzip', 'Content-Length': gz.length, Vary: 'Accept-Encoding' }); return res.end(gz); }
+  res.writeHead(code, { ...head, 'Content-Length': Buffer.byteLength(b) }); res.end(b); }
 function body(req) { return new Promise((ok, no) => { let d = []; let n = 0; req.on('data', c => { n += c.length; if (n > 60e6) { no(new Error('too large')); req.destroy(); } d.push(c); }); req.on('end', () => ok(Buffer.concat(d))); req.on('error', no); }); }
 async function json(req) { const b = await body(req); return b.length ? JSON.parse(b) : {}; }
 // minimal multipart parser: returns {fields, file:{filename,data,mime}}
@@ -270,10 +321,39 @@ function validOnlineMusic(u) { try { const x = new URL(String(u || ''));
   return x.protocol === 'https:' && ONLINE_HOSTS.test(x.hostname) && /\.(mp3|m4a|ogg|wav)(\?|$)/i.test(x.pathname + x.search) && String(u).length < 600 ? x.href : ''; } catch { return ''; } }
 const cleanMusicName = n => String(n || '').replace(/[\u0000-\u001f<>"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 140);
 const MIME = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.png':'image/png', '.jpg':'image/jpeg', '.mp4':'video/mp4', '.webm':'video/webm', '.json':'application/json', '.svg':'image/svg+xml', '.mp3':'audio/mpeg', '.m4a':'audio/mp4', '.ogg':'audio/ogg', '.wav':'audio/wav', '.jpeg':'image/jpeg', '.webp':'image/webp', '.gif':'image/gif', '.mov':'video/quicktime', '.webmanifest':'application/manifest+json' };
+const _gzCache = new Map(); // file -> {mtime, buf} gzip kiti static file (index.html 152KB -> ~35KB)
 function serveFile(res, file) { if (!fs.existsSync(file)) { res.writeHead(404); return res.end('not found'); }
-  const st = fs.statSync(file); res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Content-Length': st.size, 'Accept-Ranges': 'bytes', 'Cache-Control': ['.html','.webmanifest'].includes(path.extname(file))||path.basename(file)==='sw.js'?'no-store':'public, max-age=86400' }); fs.createReadStream(file).pipe(res); }
+  const st = fs.statSync(file), ext = path.extname(file).toLowerCase();
+  const etag = '"' + st.size + '-' + Math.floor(st.mtimeMs) + '"';
+  const revalidate = ['.html', '.webmanifest'].includes(ext) || path.basename(file) === 'sw.js';
+  const cache = path.basename(file) === 'sw.js' ? 'no-store' : revalidate ? 'no-cache' : 'public, max-age=604800, immutable';
+  if (res._req && res._req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, 'Cache-Control': cache }); return res.end(); }
+  const type = MIME[ext] || 'application/octet-stream';
+  const gzippable = ['.html', '.js', '.css', '.json', '.svg', '.webmanifest'].includes(ext);
+  if (gzippable && res._req && /gzip/.test(res._req.headers['accept-encoding'] || '')) {
+    let hit = _gzCache.get(file);
+    if (!hit || hit.mtime !== st.mtimeMs) { hit = { mtime: st.mtimeMs, buf: zlib.gzipSync(fs.readFileSync(file), { level: 9 }) }; _gzCache.set(file, hit); }
+    res.writeHead(200, { 'Content-Type': type, 'Content-Encoding': 'gzip', 'Content-Length': hit.buf.length, ETag: etag, 'Cache-Control': cache, Vary: 'Accept-Encoding' });
+    return res.end(hit.buf); }
+  res.writeHead(200, { 'Content-Type': type, 'Content-Length': st.size, 'Accept-Ranges': 'bytes', ETag: etag, 'Cache-Control': cache });
+  fs.createReadStream(file).pipe(res); }
 
-const server = http.createServer(async (req, res) => {
+// Speed: cursor pagination — feed/reels 20-20 karke, sara 100 ikko vaari nahi
+function pagePosts(me, url, kind) { const limit = Math.min(50, Math.max(1, +url.searchParams.get('limit') || 20));
+  const cur = (url.searchParams.get('before') || '').split(':').map(Number);
+  const hasCur = cur.length === 2 && cur.every(Number.isFinite);
+  const where = ['COALESCE(archived,0)=0']; const args = [];
+  if (kind) { where.push('kind=?'); args.push(kind); }
+  if (hasCur) { where.push('(created<? OR (created=? AND id<?))'); args.push(cur[0], cur[0], cur[1]); }
+  const raw = db.prepare(`SELECT * FROM posts WHERE ${where.join(' AND ')} ORDER BY created DESC,id DESC LIMIT ?`).all(...args, limit * 4);
+  const owners = new Map(); const ownerOf = id => { if (!owners.has(id)) owners.set(id, db.prepare('SELECT * FROM users WHERE id=?').get(id)); return owners.get(id); };
+  const visible = raw.filter(r => canSee(me, ownerOf(r.user_id)));
+  const page = visible.slice(0, limit);
+  let next = null;
+  if (visible.length > limit) { const l = page[page.length - 1]; next = l.created + ':' + l.id; }
+  else if (raw.length === limit * 4) { const l = raw[raw.length - 1]; next = l.created + ':' + l.id; }
+  return { posts: postRows(page, me), next_cursor: next, first: !hasCur }; }
+const server = http.createServer(async (req, res) => { res._req = req;
   const url = new URL(req.url, 'http://x'); const p = url.pathname; const me = authUser(req);
   if (me && p.startsWith('/api/')) touchSeen(me);
   if (req.method === 'OPTIONS') return send(res, 200, {});
@@ -284,7 +364,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/music/')) { const name = path.basename(p); if (!MUSIC.includes(name.replace('.mp3',''))) { res.writeHead(404); return res.end('not found'); } return serveFile(res, path.join(PUB, 'music', name)); }
     if (p.startsWith('/uploads/')) { const f = path.join(UP, path.basename(p)); // range support for video
       if (req.headers.range && fs.existsSync(f)) { const st = fs.statSync(f); const [a, b] = req.headers.range.replace('bytes=', '').split('-'); const start = +a || 0, end = b ? +b : st.size - 1;
-        res.writeHead(206, { 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1, 'Content-Type': MIME[path.extname(f).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'public, max-age=86400' });
+        res.writeHead(206, { 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1, 'Content-Type': MIME[path.extname(f).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'public, max-age=604800, immutable' });
         return fs.createReadStream(f, { start, end }).pipe(res); }
       return serveFile(res, f); }
     if (p === '/api/song-stream' && req.method === 'GET') { const target = validOnlineMusic(url.searchParams.get('u') || '');
@@ -325,29 +405,28 @@ const server = http.createServer(async (req, res) => {
       db.prepare("UPDATE users SET pass=?,last_seen=? WHERE username='gurpartapsinghhk'").run(hash(password), now());
       const u = db.prepare("SELECT * FROM users WHERE username='gurpartapsinghhk'").get(); return send(res, 200, { token: token(u), user: mePub(u) }); }
     if (p === '/api/me') { if (!me) return send(res, 401, { error: 'login first' }); return send(res, 200, { user: mePub(me) }); }
-    if (p === '/api/feed') { const rows = db.prepare('SELECT * FROM posts WHERE COALESCE(archived,0)=0 ORDER BY created DESC LIMIT 100').all()
-      .filter(r => canSee(me, db.prepare('SELECT * FROM users WHERE id=?').get(r.user_id)));
+    if (p === '/api/feed') { const pg = pagePosts(me, url, null);
+      if (!pg.first) return send(res, 200, { posts: pg.posts, next_cursor: pg.next_cursor, stories: [], lives: [] });
       const stories = db.prepare('SELECT s.*,u.username,u.avatar,u.privacy,u.last_seen,u.settings,u.deactivated FROM stories s JOIN users u ON u.id=s.user_id WHERE s.created>? ORDER BY s.created DESC').all(now() - 864e5)
         .filter(s => canSee(me, { id: s.user_id, privacy: s.privacy, deactivated: s.deactivated }))
         .filter(s => !s.close_only || (me && (me.id === s.user_id || db.prepare('SELECT 1 FROM close_friends WHERE user_id=? AND friend_id=?').get(s.user_id, me.id))))
         .map(({ privacy, settings, deactivated, ...s }) => ({ ...s, close_only: !!s.close_only, is_online: isOnline({ ...s, settings }), likes: db.prepare('SELECT COUNT(*) c FROM story_likes WHERE story_id=?').get(s.id).c, liked: me ? !!db.prepare('SELECT 1 FROM story_likes WHERE story_id=? AND user_id=?').get(s.id, me.id) : false, seen: me ? !!db.prepare('SELECT 1 FROM story_views WHERE story_id=? AND user_id=?').get(s.id, me.id) : false }));
-      return send(res, 200, { posts: rows.map(r => postRow(r, me)), stories, lives: visibleLives(me) }); }
-    if (p === '/api/reels') { const rows = db.prepare("SELECT * FROM posts WHERE kind='reel' AND COALESCE(archived,0)=0 ORDER BY created DESC LIMIT 100").all()
-      .filter(r => canSee(me, db.prepare('SELECT * FROM users WHERE id=?').get(r.user_id))); return send(res, 200, { posts: rows.map(r => postRow(r, me)) }); }
+      return send(res, 200, { posts: pg.posts, next_cursor: pg.next_cursor, stories, lives: visibleLives(me), suggestions: suggestedUsers(me) }); }
+    if (p === '/api/reels') { const pg = pagePosts(me, url, 'reel'); return send(res, 200, { posts: pg.posts, next_cursor: pg.next_cursor }); }
     if (p === '/api/explore') { const q = '%' + (url.searchParams.get('q') || '') + '%';
       const users = db.prepare('SELECT * FROM users WHERE (username LIKE ? OR name LIKE ?) AND COALESCE(deactivated,0)=0 LIMIT 30').all(q, q).filter(u=>!me||u.id===me.id||!isBlockedPair(me.id,u.id)).map(u=>({...pub(u),following:me?!!db.prepare('SELECT 1 FROM follows WHERE follower=? AND following=?').get(me.id,u.id):false,requested:me?!!db.prepare('SELECT 1 FROM follow_requests WHERE follower=? AND following=?').get(me.id,u.id):false}));
-      const posts = db.prepare('SELECT * FROM posts WHERE caption LIKE ? AND COALESCE(archived,0)=0 ORDER BY created DESC LIMIT 60').all(q)
-        .filter(r => canSee(me, db.prepare('SELECT * FROM users WHERE id=?').get(r.user_id))).map(r => postRow(r, me));
+      const posts = postRows(db.prepare('SELECT * FROM posts WHERE caption LIKE ? AND COALESCE(archived,0)=0 ORDER BY created DESC LIMIT 30').all(q)
+        .filter(r => canSee(me, db.prepare('SELECT * FROM users WHERE id=?').get(r.user_id))), me);
       return send(res, 200, { users, posts, hashtags: trendingHashtags(me), suggestions: suggestedUsers(me) }); }
     let m;
     if (p === '/api/suggestions') return send(res, 200, { users: suggestedUsers(me) });
     if (m = p.match(/^\/api\/hashtags\/(.+)$/)) { const tag=decodeURIComponent(m[1]).replace(/^#/,'').toLowerCase();
-      const posts=db.prepare('SELECT * FROM posts WHERE COALESCE(archived,0)=0 ORDER BY created DESC LIMIT 200').all().filter(r=>hashtagsIn(r.caption).includes(tag)&&canSee(me,db.prepare('SELECT * FROM users WHERE id=?').get(r.user_id))).map(r=>postRow(r,me));
-      return send(res,200,{tag,count:posts.length,posts,hashtags:trendingHashtags(me)}); }
+      const posts=db.prepare('SELECT * FROM posts WHERE COALESCE(archived,0)=0 ORDER BY created DESC LIMIT 200').all().filter(r=>hashtagsIn(r.caption).includes(tag)&&canSee(me,db.prepare('SELECT * FROM users WHERE id=?').get(r.user_id))); const postsOut=postRows(posts.slice(0,60),me);
+      return send(res,200,{tag,count:posts.length,posts:postsOut,hashtags:trendingHashtags(me)}); }
     if (m = p.match(/^\/api\/users\/([\w.]+)$/)) { const u = db.prepare('SELECT * FROM users WHERE username=?').get(m[1].toLowerCase());
       if (!u) return send(res, 404, { error: 'user not found' });
       const visible = canSee(me, u);
-      const posts = visible ? db.prepare('SELECT * FROM posts WHERE user_id=? AND COALESCE(archived,0)=0 ORDER BY COALESCE(pinned,0) DESC, created DESC').all(u.id).map(r => postRow(r, me)) : [];
+      const posts = visible ? postRows(db.prepare('SELECT * FROM posts WHERE user_id=? AND COALESCE(archived,0)=0 ORDER BY COALESCE(pinned,0) DESC, created DESC LIMIT 60').all(u.id), me) : [];
       return send(res, 200, { user: pub(u), posts, private: !visible, blocked_by_me: me ? !!db.prepare('SELECT 1 FROM blocks WHERE blocker=? AND blocked=?').get(me.id, u.id) : false,
         following: me ? !!db.prepare('SELECT 1 FROM follows WHERE follower=? AND following=?').get(me.id, u.id) : false,
         requested: me ? !!db.prepare('SELECT 1 FROM follow_requests WHERE follower=? AND following=?').get(me.id, u.id) : false }); }
@@ -630,7 +709,7 @@ const server = http.createServer(async (req, res) => {
         close_friends: db.prepare('SELECT u.* FROM close_friends cf JOIN users u ON u.id=cf.friend_id WHERE cf.user_id=?').all(me.id).map(userBrief),
         following: db.prepare('SELECT u.* FROM follows f JOIN users u ON u.id=f.following WHERE f.follower=?').all(me.id).filter(u => !u.deactivated).map(userBrief),
         collections: db.prepare('SELECT * FROM collections WHERE user_id=? ORDER BY created DESC').all(me.id).map(collectionRow),
-        archived: db.prepare('SELECT * FROM posts WHERE user_id=? AND COALESCE(archived,0)=1 ORDER BY created DESC').all(me.id).map(r => postRow(r, me)),
+        archived: postRows(db.prepare('SELECT * FROM posts WHERE user_id=? AND COALESCE(archived,0)=1 ORDER BY created DESC').all(me.id), me),
         saved: db.prepare('SELECT p.* FROM saves s JOIN posts p ON p.id=s.post_id WHERE s.user_id=? ORDER BY p.created DESC').all(me.id)
           .filter(r => { const o = db.prepare('SELECT * FROM users WHERE id=?').get(r.user_id); return o && canSee(me, o) && (!r.archived || r.user_id === me.id); }).map(r => postRow(r, me)) }); }
     if (p === '/api/settings' && req.method === 'PUT') { const bodyIn = await json(req); const cur = userSettings(me);
@@ -749,5 +828,6 @@ const server = http.createServer(async (req, res) => {
     return send(res, 404, { error: 'not found' });
   } catch (e) { console.error(e); return send(res, 500, { error: String(e.message || e) }); }
 });
+server.keepAliveTimeout = 65000; server.headersTimeout = 66000;
 if (require.main === module) server.listen(PORT, () => console.log('Saanjh running http://localhost:' + PORT));
 module.exports = server;
