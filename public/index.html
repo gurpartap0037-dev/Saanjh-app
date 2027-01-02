@@ -176,6 +176,34 @@ nav span{position:relative;flex:1;cursor:pointer;padding:6px 0;border-radius:999
 .shutter.rec{background:#ff3040;border-color:#fff}
 .camtimer{color:#ff3040;font-weight:800;font-size:16px;min-width:52px;text-align:center}
 .usebtn{background:#f5c542;color:#000;border:0;border-radius:999px;padding:6px 12px;font-weight:700;cursor:pointer}
+
+.livebtn{background:linear-gradient(135deg,#ff3040,#e1306c);color:#fff;font-weight:800;font-size:17px;padding:14px;border-radius:14px;width:100%;margin:6px 0}
+.ring.live{background:linear-gradient(45deg,#ff3040,#e1306c,#ff7a18);animation:livepulse 1.4s ease-in-out infinite}
+@keyframes livepulse{0%,100%{box-shadow:0 0 0 0 rgba(255,48,64,.55)}50%{box-shadow:0 0 0 7px rgba(255,48,64,0)}}
+.livepill{position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);background:#ff3040;color:#fff;font-size:11px;font-weight:800;letter-spacing:.6px;padding:2px 9px;border-radius:6px;border:2px solid #000;z-index:3;white-space:nowrap}
+.livewrap{position:fixed;inset:0;background:#000;z-index:100;overflow:hidden}
+.livewrap .livevideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#111}
+.livewrap .livevideo.mirror{transform:scaleX(-1)}
+.livehead{position:absolute;top:calc(12px + env(safe-area-inset-top));left:14px;right:14px;z-index:3;display:flex;align-items:center;gap:9px;text-shadow:0 1px 5px #000}
+.livehead .avatar{width:36px;height:36px}
+.livebadge{background:#ff3040;color:#fff;font-weight:800;font-size:13px;padding:4px 10px;border-radius:8px;white-space:nowrap}
+.livemeta{font-weight:700;font-size:14px}
+.livetitle{font-weight:700;flex:1}
+.livex{margin-left:auto;font-size:27px;cursor:pointer;padding:2px 6px}
+.livebottom{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:34px 14px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.82) 34%)}
+.livebottom input{background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.55)}
+.livenote{color:#ddd;font-size:13px;text-align:center;margin:8px 0 0;text-shadow:0 1px 4px #000}
+.livetitleview{font-weight:700;font-size:16px;margin-bottom:8px;text-shadow:0 1px 5px #000}
+.livecomments{max-height:30dvh;overflow-y:auto;scrollbar-width:none;margin-bottom:10px}
+.livecomments::-webkit-scrollbar{display:none}
+.livecomment{display:flex;gap:8px;align-items:flex-start;padding:4px 0;line-height:1.35;text-shadow:0 1px 5px #000;overflow-wrap:anywhere}
+.livecomment .avatar{width:27px;height:27px;font-size:12px}
+.liveinputrow{display:flex;gap:8px;align-items:center}
+.liveinputrow input{flex:1;margin:0;border-radius:999px}
+.liveheart{width:48px;height:48px;flex:none;border-radius:50%;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.55);font-size:21px;padding:0}
+.livesound{position:absolute;left:50%;bottom:38%;transform:translateX(-50%);z-index:4;background:rgba(0,0,0,.65);border:1px solid #fff;border-radius:999px;padding:11px 18px;font-weight:700}
+.floatheart{position:absolute;right:26px;bottom:120px;z-index:5;font-size:30px;pointer-events:none;animation:floatup 1.6s ease-out forwards}
+@keyframes floatup{to{transform:translateY(-190px) scale(1.35);opacity:0}}
 </style></head><body>
 <header id="topbar"><img src="/logo.png" onclick="go('feed')"><b onclick="go('feed')">Saanjh</b><div class="sp"></div><span class="hicon" id="notifHeart" onclick="go('notifications')" title="Notifications">♡<span class="notifbadge" id="notifBadge" style="display:none"></span></span><span class="hicon" onclick="go('create')" title="Create">＋</span></header>
 <div class="installbar" id="installBar"><img src="/icon-192.png" alt="Saanjh"><div class="it"><b>Install Saanjh app</b><br><span id="installHint">Get it on your home screen</span></div><button class="gold" id="installBtn" onclick="installApp()">Install</button><button onclick="dismissInstall()" aria-label="Close">✕</button></div>
@@ -188,7 +216,7 @@ const I={en:{login:'Log in',create:'Create profile',username:'Username',name:'Yo
 pa:{login:'Log in karo',create:'Profile bnao',username:'Username',name:'Tuhada naam',password:'Password (6+ akhar)',edit:'Profile badlo',share:'Profile share karo',posts:'posts',followers:'followers',following:'following',follow:'Follow karo',message:'Message',settings:'Settings',logout:'Log out',caption:'Caption likho…',post:'Post karo',search:'Lok labho…',browse:'Bina profile vekho →',tagline:'Apni profile bnao, reel pao, har country de loka naal judo 🌍'},
 zh:{login:'登入',create:'建立個人檔案',username:'用戶名稱',name:'你的名字',password:'密碼（至少6個字元）',edit:'編輯個人檔案',share:'分享個人檔案',posts:'帖子',followers:'粉絲',following:'追蹤中',follow:'追蹤',message:'訊息',settings:'設定',logout:'登出',caption:'寫說明…',post:'發佈',search:'搜尋用戶…',browse:'不登入瀏覽 →',tagline:'建立檔案、發佈短片、連結世界各地的人 🌍'},
 hi:{login:'लॉग इन',create:'प्रोफ़ाइल बनाएं',username:'यूज़रनेम',name:'आपका नाम',password:'पासवर्ड (6+ अक्षर)',edit:'प्रोफ़ाइल बदलें',share:'प्रोफ़ाइल शेयर करें',posts:'पोस्ट',followers:'फ़ॉलोअर',following:'फ़ॉलोइंग',follow:'फ़ॉलो करें',message:'मैसेज',settings:'सेटिंग्स',logout:'लॉग आउट',caption:'कैप्शन लिखें…',post:'पोस्ट करें',search:'लोग खोजें…',browse:'बिना प्रोफ़ाइल देखें →',tagline:'अपनी प्रोफ़ाइल बनाएं, रील डालें, हर देश के लोगों से जुड़ें 🌍'}};
-let lang=localStorage.lang||'en', me=null, view='feed', viewArg=null, profileUser=null, profilePosts=[], profileTab='grid', feedStories=[], lastTap={};
+let lang=localStorage.lang||'en', me=null, view='feed', viewArg=null, profileUser=null, profilePosts=[], profileTab='grid', feedStories=[], feedLives=[], liveHost=null, liveView=null, lastTap={};
 const MUSIC=[['bhangra-beat','Nachda Punjab','Bhangra','Saanjh Beats'],['dhol-dhamaka','Dhol Dhamaka','Bhangra','Dhol House'],['tumbi-tune','Tumbi Wali Gal','Bhangra','Tumbi Works'],['bhangra-night','Raat Bhangra','Bhangra','Saanjh Beats'],['punjabi-party','Party Punjab Di','Party','Punjab Studio'],['party-bass','Bass Vajda','Party','Saanjh Music'],['romantic-slow','Dil Di Gal','Romantic','Punjab Waves'],['romantic-rain','Meenh Te Tu','Romantic','Saanjh Music'],['comedy-fun','Hass Hass Ke','Comedy','Saanjh Comedy'],['comedy-bounce','Full Masti','Comedy','Saanjh Comedy'],['sad-dil','Tutya Dil','Sad','Punjab Waves'],['sad-piano','Yaadan','Sad','Saanjh Piano'],['dhol-wedding','Viah Wala Dhol','Wedding','Dhol House'],['shagun-celebration','Shagun Di Raat','Wedding','Punjab Studio'],['travel-road','Safar Punjab Da','Travel','Punjab Waves'],['boss-attitude','Boss Entry','Attitude','Saanjh Beats'],['shanti-calm','Shanti Subah','Calm','Saanjh Calm'],['birthday-party','Janamdin Mubarak','Birthday','Punjab Studio']];
 const MUSIC_CATS=['All','Bhangra','Romantic','Party','Comedy','Sad','Wedding','Travel','Attitude','Calm','Birthday'];
 const COUNTRIES=['India','Hong Kong','Canada','China','United Kingdom','United States','Australia','Pakistan','Other'];
@@ -366,7 +394,7 @@ function loading(){$('#app').innerHTML='<div class="loadwrap"><div class="spinne
 function showError(e){$('#app').innerHTML=`<div class="card" style="text-align:center;padding-top:60px"><p style="font-size:44px">😕</p><p class="err">${esc(e.message||'Something went wrong')}</p><button class="primary" onclick="go(view,viewArg,false)">↻ Retry</button></div>`}
 async function run(fn){loading();try{await fn()}catch(e){showError(e)}}
 function setNav(){document.querySelectorAll('#nav span').forEach(s=>s.classList.toggle('on',s.dataset.v===view||(view==='user'&&s.dataset.v==='profile')))}
-function go(v,arg,push=true){stopMusic();closeOverlay();const tb=$('#topbar');if(tb)tb.style.display='';view=v;viewArg=arg??null;setNav();window.scrollTo(0,0);
+function go(v,arg,push=true){if(liveHost&&liveHost.id){toast('Pehla Live band karo 🔴');return}if(v!=='feed'&&window._liveFeedTimer){clearInterval(window._liveFeedTimer);window._liveFeedTimer=null}stopMusic();closeOverlay();const tb=$('#topbar');if(tb)tb.style.display='';view=v;viewArg=arg??null;setNav();window.scrollTo(0,0);
  if(v!=='notifications')refreshNotifBadge();
  if(push){navDepth++;history.pushState({v,arg:viewArg},'', '#'+v+(viewArg?'/'+encodeURIComponent(viewArg):''));}
  if(!me&&['create','messages','notifications','settings','admin','profile'].includes(v))return auth('login');
@@ -375,7 +403,7 @@ function go(v,arg,push=true){stopMusic();closeOverlay();const tb=$('#topbar');if
    post:()=>run(()=>postView(arg)),hashtag:()=>run(()=>hashtagView(arg)),list:()=>run(()=>listUsers(arg.split(':')[0],arg.split(':')[1]))}[v]||(()=>run(feed)))()}
 function goBack(){if(navDepth>0)history.back();else go('feed')}
 window.addEventListener('popstate',e=>{navDepth=Math.max(0,navDepth-1);closeOverlay();const s=e.state;if(s&&s.v)go(s.v,s.arg,false);else go('feed',null,false)});
-function closeOverlay(){$('#overlay').innerHTML='';if(window._storyTimer)clearInterval(window._storyTimer)}
+function closeOverlay(){cleanupLiveView();$('#overlay').innerHTML='';if(window._storyTimer)clearInterval(window._storyTimer)}
 async function boot(){try{me=(await api('/api/me')).user;lang=me.lang||lang}catch{me=null}
  refreshNotifBadge();refreshPresence();maybeNotifBar();
  $('#nav').style.display=me?'flex':'none';if(me&&me.avatar)$('#navProfile').innerHTML=`<img src="${me.avatar}">`;
@@ -419,21 +447,30 @@ function storyGroups(){const byUser={};
 function storyRing(g){const inner=g.avatar?`<img src="${g.avatar}">`:`<div class="letter">${esc((g.username||'?')[0].toUpperCase())}</div>`;
  return `<div class="storywrap" data-presence="${esc(g.username)}"><div class="ring${g.seen&&!g.own?' seen':''}">${inner}</div>${g.is_online?'<span class="ondot storydot" title="Online"></span>':''}</div>`}
 function storiesHtml(){const groups=storyGroups();
+ const liveIds=new Set(feedLives.map(l=>l.host.id));
+ const liveHtml=feedLives.map(l=>`<div class="story" onclick="openLiveViewer('${l.id}')"><div class="storywrap"><div class="ring live">${l.host.avatar?`<img src="${l.host.avatar}">`:`<div class="letter">${esc(l.host.username[0].toUpperCase())}</div>`}</div><span class="livepill">LIVE</span></div><div class="slbl"><b>${esc(l.host.username)}</b></div></div>`).join('');
  const own=groups.find(g=>g.own);
- const others=groups.filter(g=>!g.own).sort((a,b)=>(a.seen-b.seen)||(b.latest-a.latest));
- const your=me?`<div class="story" data-story-user="${me.id}" onclick="${own?`openStory(${me.id})`:`go('create','story')`}">
+ const others=groups.filter(g=>!g.own&&!liveIds.has(g.user_id)).sort((a,b)=>(a.seen-b.seen)||(b.latest-a.latest));
+ const your=me&&!(me&&liveIds.has(me.id))?`<div class="story" data-story-user="${me.id}" onclick="${own?`openStory(${me.id})`:`go('create','story')`}">
    <div class="storywrap"><div class="ring${own?'':' nostory'}">${me.avatar?`<img src="${me.avatar}">`:`<div class="letter">${esc(me.username[0].toUpperCase())}</div>`}</div>
    <span class="storyplus" title="Story pao" onclick="event.stopPropagation();go('create','story')">+</span></div>
    <div class="slbl">Your story</div></div>`:'';
  const rest=others.map(g=>`<div class="story" data-story-user="${g.user_id}" onclick="openStory(${g.user_id})">${storyRing(g)}<div class="slbl${g.seen?' seenlbl':''}">${esc(g.username)}</div></div>`).join('');
- return (your||rest)?`<div class="stories">${your}${rest}</div>`:''}
+ return (liveHtml||your||rest)?`<div class="stories">${liveHtml}${your}${rest}</div>`:''}
 function suggestedHtml(users){users=(users||[]).filter(u=>!me||u.username!==me.username);if(!users.length)return '';
  return `<section class="suggest"><h3>Suggested for you</h3><div class="sugrow">${users.map(u=>`<div class="sugcard">${avatar(u)}<b onclick="go('user','${u.username}')" style="cursor:pointer">${esc(u.username)}</b><small>${esc(u.reason||'New on Saanjh')}</small>${me?`<button class="${u.following?'':'primary'}" onclick="followExplore('${u.username}',this)">${u.following?'Following':u.requested?'Requested':t('follow')}</button>`:`<button class="primary" onclick="auth('login')">${t('follow')}</button>`}</div>`).join('')}</div></section>`}
-async function feed(){const d=await api('/api/feed');feedStories=d.stories||[];
+async function feed(){const [d,lv]=await Promise.all([api('/api/feed'),api('/api/live').catch(()=>({lives:[]}))]);
+ feedStories=d.stories||[];feedLives=lv.lives||d.lives||[];
  let sug='';try{sug=suggestedHtml((await api('/api/suggestions')).users)}catch{}
  $('#app').innerHTML=storiesHtml()+sug+
  `${d.posts.map(p=>postHtml(p)).join('')||'<p class="card muted">No posts yet</p>'}`;
- observePosts('.post')}
+ observePosts('.post');
+ if(window._liveFeedTimer)clearInterval(window._liveFeedTimer);
+ window._liveFeedTimer=setInterval(async()=>{if(view!=='feed'||liveHost||liveView)return;
+  try{const x=await api('/api/live');const sig=(x.lives||[]).map(l=>l.id).join(',');
+   if(sig!==feedLives.map(l=>l.id).join(',')){feedLives=x.lives||[];
+    const row=document.querySelector('.stories');
+    if(row)row.outerHTML=storiesHtml();else if(feedLives.length)go('feed',null,false)}}catch{}},12000)}
 async function hashtagView(tag){tag=String(tag||'').replace(/^#/,'');const d=await api('/api/hashtags/'+encodeURIComponent(tag));
  $('#app').innerHTML=backBar('#'+d.tag)+`<div class="card"><b>${fmtNum(d.count)} posts</b><div class="tagchips">${(d.hashtags||[]).map(x=>`<span class="tagchip" onclick="go('hashtag','${esc(x.tag)}')"><b>#${esc(x.tag)}</b> ${fmtNum(x.count)}</span>`).join('')}</div></div>`+(d.posts.length?gridHtml(d.posts):'<p class="card muted">Is hashtag te koi post nahi</p>')}
 function storyAgo(ts){const m=Math.max(1,Math.round((Date.now()-ts)/6e4));
@@ -604,7 +641,7 @@ async function explore(){const q=viewArg||'';
 let exploreSeq=0;
 async function doExplore(q){const seq=++exploreSeq;const d=await api('/api/explore?q='+encodeURIComponent(q));
  if(seq!==exploreSeq||!$('#res'))return;
- $('#res').innerHTML=((d.hashtags||[]).length?`<div class="tagchips">${d.hashtags.map(x=>`<span class="tagchip" onclick="go('hashtag','${esc(x.tag)}')"><b>#${esc(x.tag)}</b> ${fmtNum(x.count)}</span>`).join('')}</div>`:'')+(!q?suggestedHtml(d.suggestions):'')+(d.users.length?d.users.map(u=>`<div class="row">${avatar(u)}<div class="grow" onclick="go('user','${u.username}')"><b>${esc(u.username)}</b> ${onlineTxt(u)}<br><span class="muted">${esc(u.name||'')}${u.country?' · '+esc(u.country):''}</span></div>${me&&me.username!==u.username?`<button class="${u.following?'':'primary'}" onclick="followExplore('${u.username}',this)">${u.following?'Following':u.requested?'Requested':t('follow')}</button>`:''}</div>`).join(''):'<p class="muted">No people found</p>')+
+ $('#res').innerHTML=((d.hashtags||[]).length?`<div class="tagchips">${d.hashtags.map(x=>`<span class="tagchip" onclick="go('hashtag','${esc(x.tag)}')"><b>#${esc(x.tag)}</b> ${fmtNum(x.count)}</span>`).join('')}</div>`:'')+(!q?suggestedHtml(d.suggestions):'')+(d.users.length?d.users.map(u=>`<div class="row">${avatar(u)}<div class="grow" onclick="go('user','${u.username}')"><b>${esc(u.username)}</b> ${onlineTxt(u)} ${u.is_live?'<span class="livebadge">🔴 LIVE</span>':''}<br><span class="muted">${esc(u.name||'')}${u.country?' · '+esc(u.country):''}</span></div>${me&&me.username!==u.username?`<button class="${u.following?'':'primary'}" onclick="followExplore('${u.username}',this)">${u.following?'Following':u.requested?'Requested':t('follow')}</button>`:''}</div>`).join(''):'<p class="muted">No people found</p>')+
  (d.posts.length?gridHtml(d.posts):'')}
 async function followExplore(u,btn){if(!me)return auth('login');btn.disabled=true;
  try{const d=await api(`/api/users/${u}/follow`,{method:'POST'});
@@ -614,6 +651,7 @@ function create(kind){if(!me)return auth('login');chosenEffect='original';fileBa
  $('#app').innerHTML=backBar('Create')+`<div class="card createcard">
  <select id="kind"><option value="post"${kind==='story'?'':' selected'}>Photo / Reel post</option><option value="story"${kind==='story'?' selected':''}>Story</option></select>
  <button type="button" class="cambtn" onclick="openCamera()">📷 Camera — photo / video lao</button>
+ <button type="button" class="livebtn" onclick="openLiveSetup()">🔴 Go Live — live jao</button>
  <input id="file" type="file" accept="image/*,video/*" onchange="previewFile(this)">
  <input id="camPhotoFile" type="file" accept="image/*" capture="environment" hidden onchange="previewFile(this,true)">
  <input id="camVideoFile" type="file" accept="video/*" capture="environment" hidden onchange="previewFile(this,true)">
@@ -657,6 +695,7 @@ function pickEffect(name){chosenEffect=name;
  document.querySelectorAll('.fxchip').forEach(c=>c.classList.toggle('on',c.dataset.fx===name));
  const img=$('#prevImg');if(img)img.style.filter=fxFilter();
  const cv=$('#camView');if(cv)cv.style.filter=fxFilter();
+ const lv=$('#livePrev');if(lv)lv.style.filter=fxFilter();
  if(camRawCanvas)drawCamPhoto()}
 function previewFile(input,fromCamera){const f=input.files[0];if(!f)return;
  if(input.id!=='file'){const dt=new DataTransfer();dt.items.add(f);$('#file').files=dt.files}
@@ -805,6 +844,7 @@ async function profile(username){if(!username)return auth('login');const d=await
   ${bp.link?`<div>🔗 <a class="plink" href="${esc(bp.href)}" target="_blank" rel="noopener">${esc(bp.link)}</a></div>`:''}
   <div class="pchips">${u.country?`<span class="pchip">🌍 ${esc(u.country)}</span>`:''}${u.lang?`<span class="pchip">🗣 ${esc(LANGNAME[u.lang]||u.lang)}</span>`:''}${u.privacy==='private'?'<span class="pchip">🔒 Private</span>':''}</div>
  </div>
+ ${u.is_live&&u.live_id?`<div style="margin:12px 16px 0"><button class="livebtn" onclick="openLiveViewer('${u.live_id}')">🔴 LIVE — hun vekho</button></div>`:''}
  ${own?`<div class="dash" onclick="${me.is_owner?"go('admin')":"document.querySelector('.tabs').scrollIntoView({behavior:'smooth'})"}"><b>Your dashboard</b><div class="dsub">↗ ${fmtNum(engage)} likes &amp; comments · 👁 ${fmtNum(totalViews)} views on your posts</div>${totalUsers!==null?`<div class="dsub2">👑 ${fmtNum(totalUsers)} total users on Saanjh — tap to see</div>`:`<div class="dsub2">${fmtNum(u.posts)} posts · ${fmtNum(u.followers)} followers</div>`}</div>`:''}
  ${own?`<div class="pbtns"><button onclick="go('settings')">${t('edit')}</button><button onclick="shareProfile('${u.username}')">${t('share')}</button></div>${me.is_owner?`<button class="gold ownerbtn" onclick="go('admin')">👑 Owner</button>`:''}<input id="photo" type="file" accept="image/*" hidden onchange="uploadPhoto(this)">`
  :`<div class="pbtns"><button id="followbtn" class="${d.following?'':'primary'}" onclick="followUser('${u.username}')">${d.following?'Following':d.requested?'Requested':t('follow')}</button><button onclick="go('messages','${u.username}')">${t('message')}</button><button class="iconbtn" onclick="shareProfile('${u.username}')">✈</button></div>`}
@@ -868,6 +908,192 @@ function settings(){if(!me)return auth('login');
 async function saveSettings(){try{const d=await api('/api/profile',{method:'PUT',json:{name:$('#sn').value,bio:$('#sb').value,country:$('#sc').value,lang:$('#sl').value,privacy:$('#sp').value}});
  me=d.user;lang=me.lang;localStorage.lang=lang;toast('Settings saved ✅');go('profile')}catch(e){toast(e.message)}}
 async function changePw(){try{await api('/api/password',{method:'POST',json:{oldPassword:$('#op').value,newPassword:$('#np').value}});toast('Password changed ✅')}catch(e){$('#e').textContent=e.message}}
+
+// --- Live: WebRTC mesh (host -> har viewer sidha, STUN only) + server frame fallback ---
+const RTC_CFG={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]};
+function liveElapsed(started){const sec=Math.max(0,Math.floor((Date.now()-started)/1000));return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}
+function renderLiveComments(boxId,comments){const box=document.getElementById(boxId);if(!box)return;
+ const list=comments||[],last=list.length?list[list.length-1].id:0;
+ if(box.dataset.last===String(last)&&box.dataset.count===String(list.length))return;
+ box.dataset.last=last;box.dataset.count=list.length;
+ box.innerHTML=list.map(c=>`<div class="livecomment">${avatar({username:c.username,avatar:c.avatar})}<span><b>${esc(c.username)}</b> ${esc(c.text)}</span></div>`).join('');
+ box.scrollTop=box.scrollHeight}
+const blobDataUrl=b=>new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>res('');r.readAsDataURL(b)});
+// Host setup
+async function openLiveSetup(){if(!me)return auth('login');
+ if(liveHost&&liveHost.id)return toast('Tusi pehla hi live ho 🔴');
+ chosenEffect='original';
+ liveHost={id:null,stream:null,outStream:null,facing:'user',peers:new Map(),signalSince:0,frameBusy:false,started:0,comments:[],viewers:0,hearts:0,title:''};
+ $('#overlay').innerHTML=`<div class="livewrap"><video id="livePrev" class="livevideo mirror" autoplay playsinline muted></video>
+  <div class="livehead"><span class="livebadge">🔴 LIVE</span><span class="livetitle">Live setup</span><span class="livex" onclick="cancelLiveSetup()">✕</span></div>
+  <div class="livebottom"><input id="liveTitle" placeholder="Live da title (optional) — Hong Kong to live 🇭🇰" maxlength="80">
+  <div>${fxRowHtml()}</div>
+  <div style="display:flex;gap:10px;align-items:center"><button class="camround" onclick="flipLiveCamera()" title="Camera badlo">🔄</button>
+  <button class="livebtn" id="goLiveBtn" style="flex:1;margin:0" onclick="startLive()">🔴 Go Live</button></div>
+  <p class="livenote">Followers nu notification jayegi. Camera + mic permission chahidi hai.</p></div></div>`;
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return liveSetupFail();
+ try{await startLiveStream()}catch(e){liveSetupFail()}}
+async function startLiveStream(){if(liveHost.stream)liveHost.stream.getTracks().forEach(t=>t.stop());
+ liveHost.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:liveHost.facing,width:{ideal:720},height:{ideal:1280}},audio:true})
+  .catch(()=>navigator.mediaDevices.getUserMedia({video:{facingMode:liveHost.facing},audio:false}));
+ const v=$('#livePrev');if(v){v.srcObject=liveHost.stream;v.classList.toggle('mirror',liveHost.facing==='user');v.style.filter=fxFilter()}}
+function liveSetupFail(){const b=$('#goLiveBtn');if(b){b.disabled=true;b.textContent='Camera nahi khulya 📷'}
+ toast('Camera permission nahi mili — Chrome/PWA vich kholo, APK vich camera band ho sakda hai')}
+async function flipLiveCamera(){if(!liveHost||liveHost.id)return;
+ liveHost.facing=liveHost.facing==='user'?'environment':'user';
+ try{await startLiveStream()}catch{liveHost.facing=liveHost.facing==='user'?'environment':'user';
+  try{await startLiveStream()}catch{liveSetupFail()}}}
+function cancelLiveSetup(){if(liveHost&&!liveHost.id){if(liveHost.stream)liveHost.stream.getTracks().forEach(t=>t.stop());liveHost=null}closeOverlay()}
+async function startLive(){if(!liveHost||!liveHost.stream)return liveSetupFail();
+ const btn=$('#goLiveBtn');btn.disabled=true;btn.textContent='Live shuru ho riha…';
+ try{const d=await api('/api/live/start',{method:'POST',json:{title:($('#liveTitle')?.value||'').trim()}});
+  liveHost.id=d.live.id;liveHost.title=d.live.title;liveHost.started=d.live.started;
+ }catch(e){btn.disabled=false;btn.textContent='🔴 Go Live';return toast(e.message)}
+ const canvas=document.createElement('canvas');canvas.width=360;canvas.height=640;liveHost.canvas=canvas;
+ const draw=()=>{const v=$('#livePrev');if(!v||!v.videoWidth)return;const x=canvas.getContext('2d');
+  const scale=Math.max(canvas.width/v.videoWidth,canvas.height/v.videoHeight),w=v.videoWidth*scale,h=v.videoHeight*scale;
+  x.save();x.filter=fxFilter();
+  if(liveHost.facing==='user'){x.translate(canvas.width,0);x.scale(-1,1)}
+  x.drawImage(v,(canvas.width-w)/2,(canvas.height-h)/2,w,h);x.restore()};
+ draw();liveHost.drawInt=setInterval(draw,66);
+ try{liveHost.outStream=canvas.captureStream(15);liveHost.stream.getAudioTracks().forEach(t=>liveHost.outStream.addTrack(t))}
+ catch{liveHost.outStream=liveHost.stream}
+ $('#overlay').innerHTML=`<div class="livewrap"><video id="livePrev" class="livevideo${liveHost.facing==='user'?' mirror':''}" autoplay playsinline muted style="filter:${fxFilter()}"></video>
+  <div class="livehead"><span class="livebadge">🔴 LIVE</span><span class="livemeta" id="liveHostMeta"></span><span class="livex" onclick="confirmEndLive()">✕</span></div>
+  <div class="livebottom">${liveHost.title?`<div class="livetitleview">${esc(liveHost.title)}</div>`:''}
+  <div id="liveHostComments" class="livecomments"></div>
+  <div>${fxRowHtml()}</div>
+  <button class="livebtn" onclick="confirmEndLive()">⏹ Live band karo</button></div></div>`;
+ $('#livePrev').srcObject=liveHost.stream;
+ updateLiveHostMeta();
+ sendLiveFrame();liveHost.frameInt=setInterval(sendLiveFrame,700);
+ liveHost.pollInt=setInterval(pollLiveHost,1500);pollLiveHost();
+ liveHost.tickInt=setInterval(updateLiveHostMeta,1000);
+ if(navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>{if(liveHost)liveHost.wake=w}).catch(()=>{});
+ toast('Tusi LIVE ho 🔴')}
+function updateLiveHostMeta(){const el=$('#liveHostMeta');if(!el||!liveHost)return;
+ el.textContent=liveElapsed(liveHost.started)+' · 👁 '+liveHost.viewers+' · ❤️ '+liveHost.hearts}
+function sendLiveFrame(){const h=liveHost;if(!h||!h.id||h.frameBusy||!h.canvas)return;h.frameBusy=true;
+ h.canvas.toBlob(async b=>{try{if(b&&liveHost===h){const image=await blobDataUrl(b);
+   if(image){const d=await api('/api/live/'+h.id+'/frame',{method:'POST',json:{image}});
+    h.viewers=d.viewers;updateLiveHostMeta()}}}catch(e){}
+  h.frameBusy=false},'image/jpeg',.55)}
+async function liveSignal(from,to,type,data,liveId){try{await api('/api/live/'+liveId+'/signal',{method:'POST',json:{from,to,type,data}})}catch{}}
+async function pollLiveHost(){const h=liveHost;if(!h||!h.id)return;
+ try{const d=await api('/api/live/'+h.id);if(liveHost!==h)return;
+  h.viewers=d.live.viewers;h.hearts=d.live.hearts;h.comments=d.live.comments;
+  if(d.live.ended){toast('Live band ho gaya — connection ruk gaya c');return endLive()}
+  renderLiveComments('liveHostComments',h.comments);updateLiveHostMeta()}
+ catch(e){if(/band ho gaya|nahi milya/.test(e.message)&&liveHost===h){toast('Live band ho gaya — connection ruk gaya c');return endLive()}}
+ try{const d=await api('/api/live/'+h.id+'/signals?for=host&since='+h.signalSince);
+  for(const sig of d.signals||[]){if(liveHost!==h)return;h.signalSince=Math.max(h.signalSince,sig.id);
+   if(sig.type==='offer')await handleLiveOffer(sig);
+   else if(sig.type==='ice'){const pc=h.peers.get(sig.from);if(pc&&sig.data&&sig.data.candidate)pc.addIceCandidate(sig.data.candidate).catch(()=>{})}
+   else if(sig.type==='bye'){const pc=h.peers.get(sig.from);if(pc){pc.close();h.peers.delete(sig.from)}}}
+ }catch{}}
+async function handleLiveOffer(sig){const h=liveHost;if(!h||!h.id)return;const viewerId=sig.from;
+ const old=h.peers.get(viewerId);if(old){old.close();h.peers.delete(viewerId)}
+ if(h.peers.size>=8)return liveSignal('host',viewerId,'bye',{reason:'full'},h.id);
+ if(!window.RTCPeerConnection)return liveSignal('host',viewerId,'bye',{reason:'no-webrtc'},h.id);
+ const pc=new RTCPeerConnection(RTC_CFG);h.peers.set(viewerId,pc);
+ pc.onicecandidate=e=>{if(e.candidate)liveSignal('host',viewerId,'ice',{candidate:e.candidate.toJSON()},h.id)};
+ pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState)){pc.close();h.peers.delete(viewerId)}};
+ (h.outStream||h.stream).getTracks().forEach(t=>pc.addTrack(t,h.outStream||h.stream));
+ try{await pc.setRemoteDescription({type:'offer',sdp:sig.data.sdp});
+  const ans=await pc.createAnswer();await pc.setLocalDescription(ans);
+  await liveSignal('host',viewerId,'answer',{sdp:ans.sdp},h.id);
+ }catch{pc.close();h.peers.delete(viewerId);liveSignal('host',viewerId,'bye',{reason:'error'},h.id)}}
+function confirmEndLive(){if(confirm('Live band karna hai?'))endLive()}
+async function endLive(){const h=liveHost;if(!h)return;liveHost=null;
+ ['drawInt','frameInt','pollInt','tickInt'].forEach(k=>{if(h[k])clearInterval(h[k])});
+ h.peers.forEach(pc=>{try{pc.close()}catch{}});h.peers.clear();
+ if(h.stream)h.stream.getTracks().forEach(t=>t.stop());
+ if(h.wake)h.wake.release().catch(()=>{});
+ if(h.id)try{await api('/api/live/'+h.id+'/end',{method:'POST'})}catch{}
+ closeOverlay();toast('Live band ho gaya ✅');go('feed',null,false)}
+window.addEventListener('pagehide',()=>{if(liveHost&&liveHost.id&&localStorage.token)
+ try{fetch('/api/live/'+liveHost.id+'/end',{method:'POST',headers:{Authorization:'Bearer '+localStorage.token},keepalive:true})}catch{}});
+// Viewer
+async function openLiveViewer(id){cleanupLiveView();
+ liveView={id,viewerId:'v'+Math.random().toString(36).slice(2,12),signalSince:0,pc:null,frameSeq:-1,frameUrl:'',ended:false,iceQueue:[],remoteSet:false,host:null,videoOn:false};
+ $('#overlay').innerHTML=`<div class="livewrap"><img id="liveFrame" class="livevideo" alt="">
+  <video id="liveVideo" class="livevideo" autoplay playsinline style="display:none"></video>
+  <div class="livehead"><span id="liveHostInfo" style="display:flex;align-items:center;gap:8px"></span><span class="livebadge">🔴 LIVE</span><span class="livemeta" id="liveMeta"></span><span class="livex" onclick="closeLiveViewer()">✕</span></div>
+  <button id="liveSound" class="livesound" style="display:none" onclick="unmuteLive()">🔇 Awaaz on karo</button>
+  <div class="livebottom"><div id="liveTitleView" class="livetitleview"></div>
+  <div id="liveComments" class="livecomments"></div>
+  <div class="liveinputrow"><input id="liveCommentInp" placeholder="${me?'Comment karo…':'Comment layi login karo'}" onkeydown="if(event.key==='Enter')sendLiveComment()">
+  <button class="primary" onclick="sendLiveComment()">➤</button>
+  <button class="liveheart" onclick="sendLiveHeart(this)">❤️</button></div></div></div>`;
+ await pollLiveViewer();
+ if(!liveView||liveView.ended)return;
+ liveView.pollInt=setInterval(pollLiveViewer,1000);
+ liveView.sigInt=setInterval(pollLiveSignals,1000);
+ startLiveRtc()}
+async function pollLiveViewer(){const v=liveView;if(!v)return;
+ try{const d=await api('/api/live/'+v.id+'?viewer='+encodeURIComponent(viewSession()));
+  if(liveView!==v)return;const l=d.live;v.host=l.host;
+  const hi=$('#liveHostInfo');
+  if(hi&&l.host)hi.innerHTML=`${avatar(l.host)}<b onclick="closeLiveViewer();go('user','${l.host.username}')" style="cursor:pointer">${esc(l.host.username)}</b>`;
+  const meta=$('#liveMeta');if(meta)meta.textContent=liveElapsed(l.started)+' · 👁 '+l.viewers+' · ❤️ '+l.hearts;
+  const tv=$('#liveTitleView');if(tv)tv.textContent=l.title||'';
+  renderLiveComments('liveComments',l.comments);
+  if(l.ended){v.ended=true;
+   ['pollInt','sigInt'].forEach(k=>{if(v[k])clearInterval(v[k])});
+   if(v.pc){v.pc.close();v.pc=null}
+   const b=document.querySelector('.livebadge');if(b){b.textContent='Live band ho gaya';b.style.background='#555'}
+   if(tv)tv.textContent='Eh live band ho gaya hai. Dhanwad ji 🙏';
+   return}
+  if(!v.videoOn&&l.frame_seq!==v.frameSeq){v.frameSeq=l.frame_seq;
+   const r=await fetch('/api/live/'+v.id+'/frame',{headers:localStorage.token?{Authorization:'Bearer '+localStorage.token}:{}}).catch(()=>null);
+   if(r&&r.ok&&liveView===v){const url=URL.createObjectURL(await r.blob());
+    const img=$('#liveFrame');if(img){img.src=url;if(v.frameUrl)URL.revokeObjectURL(v.frameUrl);v.frameUrl=url}}}
+ }catch(e){if(liveView===v&&/nahi milya/.test(e.message)){toast('Live nahi milya');closeLiveViewer()}}}
+async function startLiveRtc(){const v=liveView;if(!v||!window.RTCPeerConnection)return;
+ try{const pc=new RTCPeerConnection(RTC_CFG);v.pc=pc;
+  pc.addTransceiver('video',{direction:'recvonly'});
+  pc.addTransceiver('audio',{direction:'recvonly'});
+  pc.ontrack=e=>{const vid=$('#liveVideo');if(!vid||liveView!==v)return;
+   vid.srcObject=e.streams[0];vid.style.display='block';
+   const img=$('#liveFrame');if(img)img.style.display='none';v.videoOn=true;
+   vid.play().catch(()=>{vid.muted=true;const b=$('#liveSound');if(b)b.style.display='block';vid.play().catch(()=>{})})};
+  pc.onicecandidate=e=>{if(e.candidate)liveSignal(v.viewerId,'host','ice',{candidate:e.candidate.toJSON()},v.id)};
+  pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'&&liveView===v&&!v.videoOn){
+   const img=$('#liveFrame');if(img)img.style.display='block'}};
+  const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+  await liveSignal(v.viewerId,'host','offer',{sdp:offer.sdp},v.id);
+ }catch{}}
+async function pollLiveSignals(){const v=liveView;if(!v||!v.pc)return;
+ try{const d=await api('/api/live/'+v.id+'/signals?for='+v.viewerId+'&since='+v.signalSince);
+  for(const sig of d.signals||[]){if(liveView!==v||!v.pc)return;v.signalSince=Math.max(v.signalSince,sig.id);
+   if(sig.type==='answer'){await v.pc.setRemoteDescription({type:'answer',sdp:sig.data.sdp});v.remoteSet=true;
+    for(const c of v.iceQueue)v.pc.addIceCandidate(c).catch(()=>{});v.iceQueue=[]}
+   else if(sig.type==='ice'&&sig.data&&sig.data.candidate){
+    if(v.remoteSet)v.pc.addIceCandidate(sig.data.candidate).catch(()=>{});else v.iceQueue.push(sig.data.candidate)}
+   else if(sig.type==='bye'){v.pc.close();v.pc=null;
+    if(v.sigInt)clearInterval(v.sigInt);
+    const img=$('#liveFrame');if(img&&!v.videoOn)img.style.display='block'}}
+ }catch{}}
+function unmuteLive(){const vid=$('#liveVideo');if(vid){vid.muted=false;vid.play().catch(()=>{})}
+ const b=$('#liveSound');if(b)b.style.display='none'}
+async function sendLiveComment(){if(!liveView)return;
+ if(!me){closeLiveViewer();return auth('login')}
+ const inp=$('#liveCommentInp');const text=inp.value.trim();if(!text)return;inp.disabled=true;
+ try{await api('/api/live/'+liveView.id+'/comments',{method:'POST',json:{text}});
+  inp.value='';await pollLiveViewer()}catch(e){toast(e.message)}
+ inp.disabled=false;inp.focus()}
+async function sendLiveHeart(btn){if(!liveView||liveView.ended)return;
+ const wrap=document.querySelector('.livewrap');
+ if(wrap){const h=document.createElement('span');h.className='floatheart';h.textContent='❤️';
+  h.style.right=(18+Math.random()*46)+'px';wrap.appendChild(h);setTimeout(()=>h.remove(),1700)}
+ try{await api('/api/live/'+liveView.id+'/like',{method:'POST'})}catch{}}
+function cleanupLiveView(){const v=liveView;if(!v)return;liveView=null;
+ ['pollInt','sigInt'].forEach(k=>{if(v[k])clearInterval(v[k])});
+ if(v.pc){try{v.pc.close()}catch{}}
+ if(v.frameUrl)URL.revokeObjectURL(v.frameUrl);
+ if(!v.ended)liveSignal(v.viewerId,'host','bye',{},v.id)}
+function closeLiveViewer(){cleanupLiveView();closeOverlay()}
+
 let deferredInstall=null;
 const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 function showInstall(hint){if(isStandalone()||localStorage.saanjhInstallDismissed)return;const b=document.querySelector('#installBar');if(!b)return;if(hint)document.querySelector('#installHint').textContent=hint;b.style.display='flex'}
