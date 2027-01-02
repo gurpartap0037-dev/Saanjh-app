@@ -37,6 +37,7 @@ if (!db.prepare('PRAGMA table_info(messages)').all().some(c => c.name === 'post_
 if (!db.prepare('PRAGMA table_info(posts)').all().some(c => c.name === 'views')) db.exec("ALTER TABLE posts ADD COLUMN views INTEGER DEFAULT 0");
 if (!db.prepare('PRAGMA table_info(posts)').all().some(c => c.name === 'pinned')) db.exec("ALTER TABLE posts ADD COLUMN pinned INTEGER DEFAULT 0");
 if (!db.prepare('PRAGMA table_info(messages)').all().some(c => c.name === 'story_id')) db.exec("ALTER TABLE messages ADD COLUMN story_id INTEGER");
+if (!db.prepare('PRAGMA table_info(messages)').all().some(c => c.name === 'seen')) { db.exec("ALTER TABLE messages ADD COLUMN seen INTEGER DEFAULT 0"); db.exec("UPDATE messages SET seen=1"); }
 const COUNTRIES = ['India', 'Hong Kong', 'Canada', 'China', 'United Kingdom', 'United States', 'Australia', 'Pakistan', 'Other'];
 // No country default: only a country the user actually chose is stored; missing/invalid stays empty (hidden in UI).
 const cleanCountry = v => COUNTRIES.includes(String(v || '').trim()) ? String(v).trim() : '';
@@ -432,19 +433,31 @@ const server = http.createServer(async (req, res) => {
       if (m[2] === 'approve') { db.prepare('INSERT OR IGNORE INTO follows VALUES(?,?)').run(fid, me.id); notify(fid, me.id, 'follow_approved', me.id, me.username + ' approved your follow request'); }
       return send(res, 200, { ok: true }); }
     if (p === '/api/notifications/count') { const row = db.prepare('SELECT COUNT(*) c FROM notifications WHERE user_id=? AND seen=0').get(me.id);
-      return send(res, 200, { unread: row.c }); }
+      const mrow = db.prepare('SELECT COUNT(*) c FROM messages WHERE to_id=? AND seen=0').get(me.id);
+      const ln = db.prepare('SELECT n.id,n.type,n.text,n.created,u.username FROM notifications n LEFT JOIN users u ON u.id=n.actor_id WHERE n.user_id=? AND n.seen=0 AND n.type<>\'message\' ORDER BY n.created DESC,n.id DESC LIMIT 1').get(me.id);
+      const lm = db.prepare('SELECT m.id,m.text,m.created,u.username FROM messages m LEFT JOIN users u ON u.id=m.from_id WHERE m.to_id=? AND m.seen=0 ORDER BY m.created DESC,m.id DESC LIMIT 1').get(me.id);
+      const latest = !ln && !lm ? null : (lm && (!ln || lm.created >= ln.created)
+        ? { kind: 'message', id: lm.id, username: lm.username, text: lm.username + ' ne message kita ✈', created: lm.created }
+        : { kind: 'notification', id: ln.id, type: ln.type, username: ln.username, text: ln.text, created: ln.created });
+      return send(res, 200, { unread: row.c, messages_unread: mrow.c, latest }); }
     if (p === '/api/notifications') { const rows = db.prepare('SELECT n.*,u.username,u.avatar,u.last_seen FROM notifications n LEFT JOIN users u ON u.id=n.actor_id WHERE n.user_id=? ORDER BY n.created DESC LIMIT 100').all(me.id).map(n => ({ ...n, is_online: isOnline(n) }));
       const unread = rows.filter(n => !n.seen).length;
       db.prepare('UPDATE notifications SET seen=1 WHERE user_id=?').run(me.id); return send(res, 200, { notifications: rows, unread }); }
     if (p === '/api/messages' && req.method === 'GET') { const rows = db.prepare(`SELECT u.id,u.username,u.avatar,u.name,u.last_seen,
       (SELECT text FROM messages WHERE (from_id=u.id AND to_id=?) OR (from_id=? AND to_id=u.id) ORDER BY created DESC, id DESC LIMIT 1) last,
-      (SELECT post_id FROM messages WHERE (from_id=u.id AND to_id=?) OR (from_id=? AND to_id=u.id) ORDER BY created DESC, id DESC LIMIT 1) last_post_id
-      FROM users u WHERE u.id IN (SELECT from_id FROM messages WHERE to_id=? UNION SELECT to_id FROM messages WHERE from_id=?)`).all(me.id, me.id, me.id, me.id, me.id, me.id);
+      (SELECT post_id FROM messages WHERE (from_id=u.id AND to_id=?) OR (from_id=? AND to_id=u.id) ORDER BY created DESC, id DESC LIMIT 1) last_post_id,
+      (SELECT COUNT(*) FROM messages WHERE from_id=u.id AND to_id=? AND seen=0) unread
+      FROM users u WHERE u.id IN (SELECT from_id FROM messages WHERE to_id=? UNION SELECT to_id FROM messages WHERE from_id=?)`).all(me.id, me.id, me.id, me.id, me.id, me.id, me.id);
       return send(res, 200, { conversations: rows.map(c => { const post = c.last_post_id ? db.prepare('SELECT * FROM posts WHERE id=?').get(c.last_post_id) : null;
         return { ...c, is_online: isOnline(c), last: c.last_post_id ? (post ? sharePreview(post) : '🔒 Private post') : c.last }; }) }); }
+    if ((m = p.match(/^\/api\/messages\/([\w.]+)\/read$/)) && req.method === 'POST') { const u = db.prepare('SELECT * FROM users WHERE username=?').get(m[1].toLowerCase());
+      if (!u) return send(res, 404, { error: 'user not found' });
+      db.prepare('UPDATE messages SET seen=1 WHERE from_id=? AND to_id=? AND seen=0').run(u.id, me.id);
+      return send(res, 200, { ok: true }); }
     if (m = p.match(/^\/api\/messages\/([\w.]+)$/)) { const u = db.prepare('SELECT * FROM users WHERE username=?').get(m[1].toLowerCase());
       if (!u) return send(res, 404, { error: 'user not found' });
-      if (req.method === 'GET') return send(res, 200, { user: pub(u), messages: db.prepare('SELECT * FROM messages WHERE (from_id=? AND to_id=?) OR (from_id=? AND to_id=?) ORDER BY created, id').all(me.id, u.id, u.id, me.id).map(x => messageRow(x, me)) });
+      if (req.method === 'GET') { db.prepare('UPDATE messages SET seen=1 WHERE from_id=? AND to_id=? AND seen=0').run(u.id, me.id);
+        return send(res, 200, { user: pub(u), messages: db.prepare('SELECT * FROM messages WHERE (from_id=? AND to_id=?) OR (from_id=? AND to_id=?) ORDER BY created, id').all(me.id, u.id, u.id, me.id).map(x => messageRow(x, me)) }); }
       const { text, post_id } = await json(req);
       const clean = String(text || '').trim().slice(0, 2000);
       let post = null;
