@@ -204,6 +204,50 @@ nav span{position:relative;flex:1;cursor:pointer;padding:6px 0;border-radius:999
 .livesound{position:absolute;left:50%;bottom:38%;transform:translateX(-50%);z-index:4;background:rgba(0,0,0,.65);border:1px solid #fff;border-radius:999px;padding:11px 18px;font-weight:700}
 .floatheart{position:absolute;right:26px;bottom:120px;z-index:5;font-size:30px;pointer-events:none;animation:floatup 1.6s ease-out forwards}
 @keyframes floatup{to{transform:translateY(-190px) scale(1.35);opacity:0}}
+/* Instagram-style settings UI */
+.setsec{margin:22px 0 6px;font-size:16px}
+.setrow{display:flex;align-items:center;gap:12px;padding:11px 2px;border-bottom:1px solid #222}
+.setrow .grow{flex:1;min-width:0}.setrow small{display:block;color:#aaa;margin-top:2px;line-height:1.35}
+.switch{position:relative;width:52px;height:30px;flex:none;cursor:pointer}
+.switch input{opacity:0;width:0;height:0;position:absolute}
+.switch i{position:absolute;inset:0;background:#3a3a3a;border-radius:999px;transition:.2s}
+.switch i:before{content:'';position:absolute;width:24px;height:24px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.switch input:checked+i{background:#0095f6}
+.switch input:checked+i:before{transform:translateX(22px)}
+.colgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:10px 0}
+.colcard{background:#161616;border:1px solid #262626;border-radius:14px;overflow:hidden;cursor:pointer}
+.colcard img,.colcard video{width:100%;aspect-ratio:1.4;object-fit:cover;display:block;background:#111}
+.colcard .colmeta{padding:10px 12px}.colcard small{color:#aaa}
+.dangerbtn{width:100%;color:#ff6b6b;border:1px solid #5a2222;background:#1d0d0d;margin-top:8px}
+/* Light theme */
+body.light{background:#fff;color:#111}
+body.light header,body.light .backbar,body.light .ptop{background:#fff;border-color:#e3e3e3}
+body.light .muted,body.light .setrow small,body.light .colcard small,body.light .pcat,body.light .viewcount{color:#666}
+body.light input,body.light select,body.light textarea{background:#fafafa;color:#111;border-color:#d8d8d8}
+body.light button{background:#efefef;color:#111}
+body.light button.primary{background:#0095f6;color:#fff}
+body.light button.gold{background:#f5c542;color:#000}
+body.light .post,body.light .stories,body.light .suggest{border-color:#e3e3e3}
+body.light .tabs{border-color:#e3e3e3}body.light .tabs span.on{border-bottom-color:#111}
+body.light .sheet{background:#fff;color:#111}
+body.light .menurow,body.light .setrow{border-color:#e7e7e7}
+body.light .dash{background:#f2f2f2}body.light .dash .dsub2{color:#666}
+body.light .pchip{background:#f2f2f2;border-color:#ddd}
+body.light .sugcard,body.light .colcard{background:#fafafa;border-color:#e3e3e3}
+body.light .musicbox{background:#fafafa;border-color:#e3e3e3}
+body.light .musictab.on{background:#f5c542;color:#000}
+body.light .chip{background:#fff;color:#333;border-color:#ddd}
+body.light .chip.on{background:#f5c542;color:#000}
+body.light .msg{background:#efefef;color:#111}body.light .msg.me{background:#0095f6;color:#fff}
+body.light .msg.shared,body.light .msg.shared.me{background:#fafafa;border-color:#e3e3e3}
+body.light .installbar{background:#fff8e6}
+body.light .toast{background:#111;color:#fff}
+body.light .alertbar{background:#fff;color:#111}
+body.light .postbar{background:linear-gradient(transparent,#fff 28%)}
+body.light .story .slbl{color:#111}body.light .story .slbl.seenlbl{color:#888}
+body.light .dangerbtn{background:#fff0f0;border-color:#f3c2c2}
+body.light .switch i{background:#ccc}body.light .switch input:checked+i{background:#0095f6}
+body.light nav{box-shadow:0 6px 24px rgba(0,0,0,.18);border:1px solid #e3e3e3}
 </style></head><body>
 <header id="topbar"><img src="/logo.png" onclick="go('feed')"><b onclick="go('feed')">Saanjh</b><div class="sp"></div><span class="hicon" id="notifHeart" onclick="go('notifications')" title="Notifications">♡<span class="notifbadge" id="notifBadge" style="display:none"></span></span><span class="hicon" onclick="go('create')" title="Create">＋</span></header>
 <div class="installbar" id="installBar"><img src="/icon-192.png" alt="Saanjh"><div class="it"><b>Install Saanjh app</b><br><span id="installHint">Get it on your home screen</span></div><button class="gold" id="installBtn" onclick="installApp()">Install</button><button onclick="dismissInstall()" aria-label="Close">✕</button></div>
@@ -232,6 +276,8 @@ const musicLabel=p=>isCustomMusic(p)?(p.music_name||cleanSongName(p.music)):musi
 let chosenMusic='', previewAudio=null, previewId='', musicCat='All', musicSource='online', onlineLoaded=false, navDepth=0, customSong=null, onlineSongs=[], onlineSong=null, onlineSeq=0;
 const t=k=>(I[lang]||I.en)[k]||k, $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function richText(text){return esc(text).replace(/#([\p{L}\p{N}_]{1,50})/gu,(m,tag)=>`<span class="richlink" onclick="event.stopPropagation();go('hashtag','${tag.toLowerCase()}')">#${tag}</span>`).replace(/@([a-z0-9._]{3,30})/gi,(m,u)=>`<span class="richlink" onclick="event.stopPropagation();closeOverlay();go('user','${u.toLowerCase()}')">@${u}</span>`)}
+function applyTheme(th){const t=th||(me&&me.settings&&me.settings.theme)||localStorage.saanjhTheme||'dark';document.body.classList.toggle('light',t==='light');localStorage.saanjhTheme=t;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#ffffff':'#000000'}
+applyTheme();
 function toast(msg){const d=document.createElement('div');d.className='toast';d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
 function stopMusic(){document.querySelectorAll('audio').forEach(a=>a.pause());if(previewAudio)previewAudio.pause();previewId='';document.querySelectorAll('.playbtn[data-play]').forEach(b=>b.textContent='▶')}
 function clearCustomSong(){if(customSong){URL.revokeObjectURL(customSong.url);customSong=null}const box=$('#customSong');if(box)box.innerHTML='';const inp=$('#songfile');if(inp)inp.value=''}
@@ -400,11 +446,11 @@ function go(v,arg,push=true){if(liveHost&&liveHost.id){toast('Pehla Live band ka
  if(!me&&['create','messages','notifications','settings','admin','profile'].includes(v))return auth('login');
  ({feed:()=>run(feed),explore:()=>run(explore),reels:()=>run(reels),create:()=>create(arg),profile:()=>run(()=>profile(me?.username)),user:()=>run(()=>profile(arg)),
    messages:()=>run(()=>messages(arg)),notifications:()=>run(notifications),settings:()=>settings(),admin:()=>run(admin),
-   post:()=>run(()=>postView(arg)),hashtag:()=>run(()=>hashtagView(arg)),list:()=>run(()=>listUsers(arg.split(':')[0],arg.split(':')[1]))}[v]||(()=>run(feed)))()}
+   post:()=>run(()=>postView(arg)),hashtag:()=>run(()=>hashtagView(arg)),collection:()=>run(()=>collectionView(arg)),saved:()=>run(()=>savedView()),archived:()=>run(()=>archivedView()),list:()=>run(()=>listUsers(arg.split(':')[0],arg.split(':')[1]))}[v]||(()=>run(feed)))()}
 function goBack(){if(navDepth>0)history.back();else go('feed')}
 window.addEventListener('popstate',e=>{navDepth=Math.max(0,navDepth-1);closeOverlay();const s=e.state;if(s&&s.v)go(s.v,s.arg,false);else go('feed',null,false)});
 function closeOverlay(){cleanupLiveView();$('#overlay').innerHTML='';if(window._storyTimer)clearInterval(window._storyTimer)}
-async function boot(){try{me=(await api('/api/me')).user;lang=me.lang||lang}catch{me=null}
+async function boot(){try{me=(await api('/api/me')).user;lang=me.lang||lang;applyTheme(me.settings&&me.settings.theme)}catch{me=null;applyTheme()}
  refreshNotifBadge();refreshPresence();maybeNotifBar();
  $('#nav').style.display=me?'flex':'none';if(me&&me.avatar)$('#navProfile').innerHTML=`<img src="${me.avatar}">`;
  const h=location.hash.replace('#','').split('/');const v=h[0]||'feed';const arg=h[1]?decodeURIComponent(h[1]):null;
@@ -520,7 +566,8 @@ function postHtml(p,full=false){return `<article class="post${full?' full':''}" 
 let menuPost=null;
 function postMenu(id,username,pinned){const own=me&&me.username===username;menuPost={id,username,pinned:!!pinned};
  $('#overlay').innerHTML=`<div class="modal" style="background:rgba(0,0,0,.5);justify-content:flex-end" onclick="if(event.target===this)closeOverlay()"><div class="sheet" style="width:100%"><div class="grab"></div>
- ${own?`<div class="menurow" onclick="editPost(${id})">✏️ Edit caption</div><div class="menurow" onclick="pinPost(${id})">📌 ${pinned?'Unpin from profile':'Pin to profile'}</div><div class="menurow" style="color:#ff6b6b" onclick="deletePost(${id})">🗑️ Delete post</div>`:''}
+ ${own?`<div class="menurow" onclick="editPost(${id})">✏️ Edit caption</div><div class="menurow" onclick="pinPost(${id})">📌 ${pinned?'Unpin from profile':'Pin to profile'}</div><div class="menurow" onclick="archivePost(${id})">🗄️ Archive post</div><div class="menurow" style="color:#ff6b6b" onclick="deletePost(${id})">🗑️ Delete post</div>`:''}
+ ${me?`<div class="menurow" onclick="saveToCollection(${id})">🔖 Save to collection</div>`:''}
  <div class="menurow" onclick="closeOverlay();sharePost(${id})">✈ Share</div><div class="menurow" onclick="copyPostLink(${id})">🔗 Copy link</div>
  <div class="menurow" onclick="closeOverlay();go('user','${username}')">👤 View profile</div></div></div>`}
 async function editPost(id){try{const d=await api('/api/posts/'+id);
@@ -612,8 +659,8 @@ async function openComments(id,inline=false){const target=inline?$(`#c${id}`):nu
  try{const d=await api(`/api/posts/${id}/comments`);
   if(typeof d.total==='number')updateCommentCount(id,d.total);
   box.innerHTML=(d.comments.map(c=>threadHtml(c,id,inline)).join('')||'<p class="muted">No comments yet. Pehla comment karo!</p>')+
-  (me?`<div class="replybar${rt?' on':''}" id="rb${id}-${suf}">${rt?`<b>Reply to @${esc(rt.username)}</b><span onclick="clearReply(${id},${inline})">✕</span>`:''}</div><div style="display:flex;gap:8px;margin-top:10px;align-items:center">${avatar(me)}<input id="ci${id}-${suf}" placeholder="${rt?'Reply to @'+esc(rt.username)+'…':'Comment…'}" style="margin:0" onkeydown="if(event.key==='Enter')addComment(${id},${inline})"><button class="primary" onclick="addComment(${id},${inline})">➤</button></div>`
-      :`<p class="muted"><a href="#" onclick="closeOverlay();auth('login');return false" style="color:#f5c542">Log in</a> to comment</p>`)}
+  (me&&d.comments_allowed!==false?`<div class="replybar${rt?' on':''}" id="rb${id}-${suf}">${rt?`<b>Reply to @${esc(rt.username)}</b><span onclick="clearReply(${id},${inline})">✕</span>`:''}</div><div style="display:flex;gap:8px;margin-top:10px;align-items:center">${avatar(me)}<input id="ci${id}-${suf}" placeholder="${rt?'Reply to @'+esc(rt.username)+'…':'Comment…'}" style="margin:0" onkeydown="if(event.key==='Enter')addComment(${id},${inline})"><button class="primary" onclick="addComment(${id},${inline})">➤</button></div>`
+      :me?'<p class="muted">🔒 Comments band ne</p>':`<p class="muted"><a href="#" onclick="closeOverlay();auth('login');return false" style="color:#f5c542">Log in</a> to comment</p>`)}
  catch(e){box.innerHTML=`<p class="err">${esc(e.message)}</p>`}}
 async function addComment(id,inline){const suf=inline?'i':'s',inp=$(`#ci${id}-${suf}`);if(!inp)return;
  const text=inp.value.trim();if(!text)return;inp.disabled=true;
@@ -650,6 +697,7 @@ async function followExplore(u,btn){if(!me)return auth('login');btn.disabled=tru
 function create(kind){if(!me)return auth('login');chosenEffect='original';fileBaked=false;chosenMusic='';musicCat='All';musicSource='online';onlineLoaded=false;previewId='';onlineSong=null;onlineSongs=[];clearCustomSong();
  $('#app').innerHTML=backBar('Create')+`<div class="card createcard">
  <select id="kind"><option value="post"${kind==='story'?'':' selected'}>Photo / Reel post</option><option value="story"${kind==='story'?' selected':''}>Story</option></select>
+ <select id="audience"><option value="everyone">Story: Everyone vekh sakda hai 🌍</option><option value="close">Story: Sirf Close Friends ⭐</option></select>
  <button type="button" class="cambtn" onclick="openCamera()">📷 Camera — photo / video lao</button>
  <button type="button" class="livebtn" onclick="openLiveSetup()">🔴 Go Live — live jao</button>
  <input id="file" type="file" accept="image/*,video/*" onchange="previewFile(this)">
@@ -788,6 +836,7 @@ async function doCreate(){let f=$('#file').files[0];if(!f)return $('#e').textCon
  if(f.type.startsWith('image')&&chosenEffect!=='original'&&!fileBaked){
   try{const b=await bakeImage(f);if(b)f=new File([b],'saanjh-photo.jpg',{type:'image/jpeg'})}catch{}}
  const fd=new FormData();fd.append('file',f);fd.append('caption',$('#cap').value);fd.append('kind',$('#kind').value);
+ fd.append('audience',$('#audience')?.value||'everyone');
  fd.append('music',(chosenMusic==='custom'||chosenMusic==='online')?'':chosenMusic);
  if(chosenMusic==='custom'&&customSong){fd.append('audio',customSong.file,customSong.file.name);fd.append('music_name',customSong.name)}
  if(chosenMusic==='online'&&onlineSong){fd.append('music_url',onlineSong.stream);fd.append('music_name',onlineSong.title+' • '+onlineSong.artist);fd.append('music_credit',onlineSong.credit||'')}
@@ -810,14 +859,17 @@ function profileMenu(own){const u=profileUser;if(!u)return;
   <div class="menurow" onclick="closeOverlay();go('settings')">⚙️ ${t('settings')}</div>
   <div class="menurow" onclick="closeOverlay();go('settings')">✏️ ${t('edit')}</div>
   ${me&&me.is_owner?`<div class="menurow" onclick="closeOverlay();go('admin')">👑 Owner</div>`:''}
+  <div class="menurow" onclick="closeOverlay();go('saved')">🔖 Saved</div>
+  <div class="menurow" onclick="closeOverlay();go('archived')">🗄️ Archive</div>
   <div class="menurow" onclick="closeOverlay();shareProfile('${u.username}')">✈ ${t('share')}</div>
   <div class="menurow" style="color:#ff6b6b" onclick="closeOverlay();localStorage.removeItem('token');me=null;view='feed';boot()">⏻ ${t('logout')}</div>`
  :`
   <div class="menurow" onclick="closeOverlay();go('messages','${u.username}')">✈ ${t('message')}</div>
   <div class="menurow" onclick="closeOverlay();shareProfile('${u.username}')">🔗 ${t('share')}</div>
-  <div class="menurow" onclick="closeOverlay();go('list','${u.username}:followers')">👥 ${t('followers')}</div>`;
+  <div class="menurow" onclick="closeOverlay();go('list','${u.username}:followers')">👥 ${t('followers')}</div>
+  ${me?`<div class="menurow" style="color:#ff6b6b" onclick="blockUser('${u.username}')">${u._blockedByMe?'✅ Unblock':'🚫 Block'} @${esc(u.username)}</div>`:''}`;
  $('#overlay').innerHTML=`<div class="modal" style="background:rgba(0,0,0,.5);justify-content:flex-end" onclick="if(event.target===this)closeOverlay()"><div class="sheet" style="width:100%"><div class="grab"></div><b>@${esc(u.username)}</b>${rows}</div></div>`}
-async function profile(username){if(!username)return auth('login');const d=await api('/api/users/'+username);const u=d.user;profileUser=u;profilePosts=d.posts||[];profileTab='grid';
+async function profile(username){if(!username)return auth('login');const d=await api('/api/users/'+username);const u=d.user;profileUser=u;profileUser._blockedByMe=!!d.blocked_by_me;profilePosts=d.posts||[];profileTab='grid';
  const own=me&&me.id===u.id;
  const tb=$('#topbar');if(tb)tb.style.display='none';
  let totalUsers=null;
@@ -891,23 +943,108 @@ async function admin(){if(!me)return auth('login');if(!me.is_owner)return go('pr
  <div style="display:flex;gap:8px;text-align:center"><div style="flex:1"><b style="font-size:24px">${d.totalPosts}</b><br><span class="muted">Posts</span></div><div style="flex:1"><b style="font-size:24px">${d.totalReels}</b><br><span class="muted">Reels</span></div><div style="flex:1"><b style="font-size:24px">👁 ${fmtNum(d.totalViews||0)}</b><br><span class="muted">Total views</span></div></div></div>
  <h3 class="card">Users (${d.users.length})</h3>`+
  d.users.map(u=>`<div class="row" onclick="go('user','${u.username}')">${avatar(u)}<div class="grow"><b>${esc(u.username)}${u.is_owner?' 👑':''}</b> ${onlineTxt(u)}<br><span class="muted">${esc(u.name||'')}${u.country?' · '+esc(u.country):''}</span>${lastActiveTxt(u)}<span class="muted" style="display:block">${u.posts} posts · 👁 ${fmtNum(u.views||0)} views · ${u.followers} followers${u.joined?' · joined '+new Date(u.joined).toLocaleDateString():''}</span></div></div>`).join('')}
-function settings(){if(!me)return auth('login');
+let settingsData=null;
+const NOTIF_LABELS=[['like','❤️ Likes','Post/story like di notification'],['comment','💬 Comments','Comment te reply di notification'],['follow','👥 Follows','Nava follower / follow request'],['message','✈ Messages','Message te share di notification'],['mention','@ Mentions','Koi tuhanu mention kare'],['live','🔴 Live','Follow kita banda live aave'],['story','⭐ Story replies','Story reply di notification']];
+const switchRow=(id,label,sub,on)=>`<div class="setrow"><div class="grow"><b>${label}</b>${sub?`<small>${sub}</small>`:''}</div><label class="switch"><input type="checkbox" id="${id}" ${on?'checked':''}><i></i></label></div>`;
+const userRowBtn=(u,btn)=>`<div class="row" style="padding-left:2px;padding-right:2px">${avatar(u)}<div class="grow"><b>${esc(u.username)}</b><br><span class="muted">${esc(u.name||'')}</span></div>${btn}</div>`;
+async function settings(){if(!me)return auth('login');
+ $('#app').innerHTML=backBar(t('settings'))+'<div class="loadwrap"><div class="spinner"></div>Loading…</div>';
+ let d;try{d=await api('/api/settings')}catch(e){showError(e);return}
+ settingsData=d;const st=d.settings;me.settings=st;
+ const closeIds=new Set(d.close_friends.map(u=>u.id));
  $('#app').innerHTML=backBar(t('settings'))+`<div class="card">
  ${me.is_owner?`<button class="gold" style="width:100%" onclick="go('admin')">👑 Owner</button>`:''}
+ <h3 class="setsec">👤 Profile</h3>
  <div style="text-align:center;margin:14px 0"><div class="ring" style="width:86px;height:86px" onclick="document.querySelector('#sphoto').click()">${me.avatar?`<img src="${me.avatar}">`:`<div class="letter">${esc(me.username[0].toUpperCase())}</div>`}</div>
  <button style="margin-top:8px" onclick="document.querySelector('#sphoto').click()">Change photo</button>
  <input id="sphoto" type="file" accept="image/*" hidden onchange="uploadPhoto(this)"></div>
  <label>Name<input id="sn" value="${esc(me.name||'')}"></label><label>Bio<textarea id="sb">${esc(me.bio||'')}</textarea></label>
  <label>Country<select id="sc">${countryOptions(me.country||'')}</select></label>
+ <h3 class="setsec">🔒 Privacy</h3>
+ <label>Account privacy<select id="sp"><option value="public" ${me.privacy!=='private'?'selected':''}>Public — har koi vekh sakda hai</option><option value="private" ${me.privacy==='private'?'selected':''}>Private — sirf approved followers</option></select></label>
+ ${switchRow('sActivity','🟢 Activity status','Online / last active doojeyan nu dikhe',st.activity_status)}
+ <label>Story replies<select id="sStoryReplies"><option value="everyone" ${st.story_replies==='everyone'?'selected':''}>Everyone</option><option value="followers" ${st.story_replies==='followers'?'selected':''}>Sirf followers</option><option value="off" ${st.story_replies==='off'?'selected':''}>Off — koi reply nahi</option></select></label>
+ <label>Comments<select id="sComments"><option value="everyone" ${st.comments==='everyone'?'selected':''}>Everyone</option><option value="followers" ${st.comments==='followers'?'selected':''}>Sirf followers</option><option value="off" ${st.comments==='off'?'selected':''}>Off — comments band</option></select></label>
+ <h3 class="setsec">🔔 Notifications</h3>
+ ${NOTIF_LABELS.map(([k,label,sub])=>switchRow('sNotif_'+k,label,sub,st.notif[k]!==false)).join('')}
+ <h3 class="setsec">⭐ Close Friends</h3>
+ <p class="muted" style="margin:4px 0">Close Friends story sirf ehna nu dikhegi. Following cho choose karo:</p>
+ <div id="closeList">${d.following.length?d.following.map(u=>userRowBtn(u,`<button class="${closeIds.has(u.id)?'gold':''}" onclick="toggleCloseFriend('${u.username}',this)">${closeIds.has(u.id)?'⭐ Close':'Add'}</button>`)).join(''):'<p class="muted">Pehla kise nu follow karo, fer ethe add kar sakoge.</p>'}</div>
+ <h3 class="setsec">🚫 Blocked users</h3>
+ <div id="blockedList">${d.blocked.length?d.blocked.map(u=>userRowBtn(u,`<button onclick="blockUser('${u.username}',true)">Unblock</button>`)).join(''):'<p class="muted">Koi blocked nahi hai.</p>'}</div>
+ <h3 class="setsec">🗄️ Archive</h3>
+ <div class="setrow"><div class="grow"><b>Archived posts</b><small>${d.archived.length} post archive vich ne — profile te nahi dikhde</small></div><button onclick="go('archived')">Vekho</button></div>
+ <h3 class="setsec">🔖 Saved &amp; Collections</h3>
+ <div class="setrow"><div class="grow"><b>Saved posts</b><small>${d.saved.length} saved</small></div><button onclick="go('saved')">Vekho</button></div>
+ <div style="display:flex;gap:8px;margin-top:10px"><input id="newCol" placeholder="Nava collection naam…" style="margin:0"><button class="primary" onclick="createCollection()">Bnao</button></div>
+ <div class="colgrid">${d.collections.map(c=>`<div class="colcard" onclick="go('collection',${c.id})">${c.cover?(c.cover.endsWith('.mp4')||c.cover.endsWith('.webm')?`<video src="${c.cover}#t=0.1" muted playsinline preload="metadata"></video>`:`<img src="${c.cover}">`):'<div style="aspect-ratio:1.4;display:flex;align-items:center;justify-content:center;font-size:40px;background:#1c1c1c">🔖</div>'}<div class="colmeta"><b>${esc(c.name)}</b><br><small>${c.count} posts</small></div></div>`).join('')||'<p class="muted">Aje koi collection nahi hai.</p>'}</div>
+ <h3 class="setsec">🌐 Language &amp; Theme</h3>
  <label>Language<select id="sl">${['en','pa','zh','hi'].map(l=>`<option ${l===me.lang?'selected':''} value="${l}">${{en:'English',pa:'Punjabi',zh:'中文',hi:'हिन्दी'}[l]}</option>`).join('')}</select></label>
- <label>Privacy<select id="sp"><option value="public" ${me.privacy!=='private'?'selected':''}>Public</option><option value="private" ${me.privacy==='private'?'selected':''}>Private</option></select></label>
- <button class="primary" style="width:100%" onclick="saveSettings()">Save</button>
- <h3>Password</h3><input id="op" type="password" placeholder="Old password"><input id="np" type="password" placeholder="New password">
+ <label>Theme<select id="sTheme" onchange="applyTheme(this.value)"><option value="dark" ${st.theme!=='light'?'selected':''}>🌙 Dark</option><option value="light" ${st.theme==='light'?'selected':''}>☀️ Light</option></select></label>
+ <button class="primary" style="width:100%;margin-top:14px" onclick="saveSettings()">Save settings</button>
+ <h3 class="setsec">🔑 Password</h3><input id="op" type="password" placeholder="Old password"><input id="np" type="password" placeholder="New password">
  <button style="width:100%" onclick="changePw()">Change password</button><p class="err" id="e"></p>
- <button style="width:100%;color:#ff6b6b" onclick="localStorage.removeItem('token');me=null;view='feed';boot()">${t('logout')}</button></div>`}
-async function saveSettings(){try{const d=await api('/api/profile',{method:'PUT',json:{name:$('#sn').value,bio:$('#sb').value,country:$('#sc').value,lang:$('#sl').value,privacy:$('#sp').value}});
- me=d.user;lang=me.lang;localStorage.lang=lang;toast('Settings saved ✅');go('profile')}catch(e){toast(e.message)}}
+ <h3 class="setsec">📥 My data</h3>
+ <div class="setrow"><div class="grow"><b>Download my data</b><small>Profile, posts, messages, settings — ik JSON file</small></div><button onclick="downloadData()">Download</button></div>
+ <h3 class="setsec">⚠️ Account</h3>
+ <button class="dangerbtn" onclick="deactivateAccount()">⏸️ Deactivate account (temporary band)</button>
+ <button class="dangerbtn" onclick="deleteAccount()">🗑️ Delete account (hamesha layi)</button>
+ <button style="width:100%;color:#ff6b6b;margin-top:14px" onclick="localStorage.removeItem('token');me=null;view='feed';boot()">${t('logout')}</button></div>`}
+async function saveSettings(){try{
+ const notif={};for(const [k] of NOTIF_LABELS)notif[k]=!!$('#sNotif_'+k)?.checked;
+ const d=await api('/api/profile',{method:'PUT',json:{name:$('#sn').value,bio:$('#sb').value,country:$('#sc').value,lang:$('#sl').value,privacy:$('#sp').value}});
+ const s=await api('/api/settings',{method:'PUT',json:{notif,activity_status:!!$('#sActivity')?.checked,story_replies:$('#sStoryReplies').value,comments:$('#sComments').value,theme:$('#sTheme').value}});
+ me=s.user||d.user;lang=me.lang;localStorage.lang=lang;applyTheme(s.settings.theme);toast('Settings saved ✅');go('profile')}catch(e){toast(e.message)}}
 async function changePw(){try{await api('/api/password',{method:'POST',json:{oldPassword:$('#op').value,newPassword:$('#np').value}});toast('Password changed ✅')}catch(e){$('#e').textContent=e.message}}
+async function toggleCloseFriend(username,btn){try{const d=await api('/api/users/'+username+'/close-friend',{method:'POST'});
+ btn.textContent=d.close_friend?'⭐ Close':'Add';btn.classList.toggle('gold',d.close_friend);
+ toast(d.close_friend?'Close Friends vich add ho gaya ⭐':'Close Friends cho hat gaya')}catch(e){toast(e.message)}}
+async function blockUser(username,fromSettings){if(!me)return auth('login');
+ const wasBlocked=profileUser&&profileUser.username===username&&profileUser._blockedByMe;
+ if(!wasBlocked&&!fromSettings&&!confirm('@'+username+' nu block karna hai? Oh tuhadi profile, posts te story nahi vekh sakega, message v nahi kar sakega.'))return;
+ try{const d=await api('/api/users/'+username+'/block',{method:'POST'});closeOverlay();
+  toast(d.blocked?'@'+username+' block ho gaya 🚫':'@'+username+' unblock ho gaya ✅');
+  if(fromSettings)settings();else if(view==='user')go('feed');else go(view,viewArg,false)}catch(e){toast(e.message)}}
+async function archivePost(id){try{const d=await api('/api/posts/'+id+'/archive',{method:'POST'});closeOverlay();
+ toast(d.post.archived?'Post archive ho gayi 🗄️':'Post wapis profile te aa gayi ✅');
+ if(view==='post'||view==='archived')go('archived',null,false);else go(view,viewArg,false)}catch(e){toast(e.message)}}
+async function createCollection(){const name=$('#newCol').value.trim();if(!name)return toast('Collection da naam likho');
+ try{await api('/api/collections',{method:'POST',json:{name}});toast('Collection ban gaya 🔖');settings()}catch(e){toast(e.message)}}
+async function saveToCollection(postId){if(!me)return auth('login');
+ let d;try{d=await api('/api/settings')}catch(e){toast(e.message);return}
+ $('#overlay').innerHTML=`<div class="modal" style="background:rgba(0,0,0,.5);justify-content:flex-end" onclick="if(event.target===this)closeOverlay()"><div class="sheet" style="width:100%"><div class="grab"></div><b>🔖 Save to collection</b>
+ ${d.collections.map(c=>`<div class="menurow" onclick="addToCollection(${c.id},${postId})">📁 ${esc(c.name)} <span class="muted">(${c.count})</span></div>`).join('')||'<p class="muted">Aje koi collection nahi hai — thalle nava bnao.</p>'}
+ <div style="display:flex;gap:8px;margin-top:10px"><input id="newCol2" placeholder="Nava collection naam…" style="margin:0"><button class="primary" onclick="createAndAdd(${postId})">Bnao + Save</button></div>
+ <div class="menurow" onclick="closeOverlay()">Cancel</div></div></div>`}
+async function addToCollection(colId,postId){try{const d=await api(`/api/collections/${colId}/posts/${postId}`,{method:'POST'});closeOverlay();
+ toast(d.in_collection?'Collection vich save ho gaya 🔖':'Collection cho hat gaya')}catch(e){toast(e.message)}}
+async function createAndAdd(postId){const name=$('#newCol2').value.trim();if(!name)return toast('Collection da naam likho');
+ try{const c=await api('/api/collections',{method:'POST',json:{name}});await addToCollection(c.collection.id,postId)}catch(e){toast(e.message)}}
+async function collectionView(id){const d=await api('/api/collections/'+id);
+ $('#app').innerHTML=backBar('🔖 '+d.collection.name)+`<div class="card"><p class="muted">${d.collection.count} posts</p>
+ <button class="dangerbtn" onclick="deleteCollection(${d.collection.id})">🗑️ Eh collection delete karo</button></div>`+
+ (d.posts.length?gridHtml(d.posts):'<p class="card muted">Eh collection khaali hai. Kise post de ⋯ menu to Save to collection karo.</p>')}
+async function deleteCollection(id){if(!confirm('Eh collection delete karni hai? Posts delete nahi honge, sirf collection hatega.'))return;
+ try{await api('/api/collections/'+id,{method:'DELETE'});toast('Collection delete ho gaya');go('settings')}catch(e){toast(e.message)}}
+async function savedView(){const d=await api('/api/settings');
+ $('#app').innerHTML=backBar('🔖 Saved')+(d.saved.length?gridHtml(d.saved):'<p class="card muted">Aje kuch saved nahi hai. Post thalle 🔖 dabao.</p>')+
+ (d.collections.length?`<h3 class="card">Collections</h3><div class="card"><div class="colgrid">${d.collections.map(c=>`<div class="colcard" onclick="go('collection',${c.id})">${c.cover?`<img src="${c.cover}">`:'<div style="aspect-ratio:1.4;display:flex;align-items:center;justify-content:center;font-size:40px;background:#1c1c1c">🔖</div>'}<div class="colmeta"><b>${esc(c.name)}</b><br><small>${c.count} posts</small></div></div>`).join('')}</div></div>`:'')}
+async function archivedView(){const d=await api('/api/settings');
+ $('#app').innerHTML=backBar('🗄️ Archive')+(d.archived.length?d.archived.map(p=>`<div class="row">${p.kind==='reel'?`<video src="${p.media}#t=0.1" muted playsinline preload="metadata" style="width:56px;height:56px;object-fit:cover;border-radius:10px"></video>`:`<img src="${p.media}" style="width:56px;height:56px;object-fit:cover;border-radius:10px">`}<div class="grow"><b>${esc((p.caption||'').slice(0,60)||(p.kind==='reel'?'Reel':'Post'))}</b><br><span class="muted">${new Date(p.created).toLocaleDateString()}</span></div><button class="primary" onclick="archivePost(${p.id})">Wapis lao</button></div>`).join('')
+ :'<p class="card muted">Archive khaali hai. Apni post de ⋯ menu to Archive karo.</p>')}
+async function downloadData(){try{const r=await fetch('/api/account/export',{headers:localStorage.token?{Authorization:'Bearer '+localStorage.token}:{}});
+ if(!r.ok)throw new Error('download fail');const blob=await r.blob();const a=document.createElement('a');
+ a.href=URL.createObjectURL(blob);a.download='saanjh-data-'+me.username+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+ toast('Data download ho gaya 📥')}catch(e){toast(e.message)}}
+async function deactivateAccount(){if(!confirm('Account temporary band karna hai? Profile/posts kise nu nahi dikhenge. Dubara login karan te sab wapis aa jayega.'))return;
+ const password=prompt('Password likho confirm karan layi:');if(password===null)return;
+ try{await api('/api/account/deactivate',{method:'POST',json:{password,confirm:'DEACTIVATE'}});
+  localStorage.removeItem('token');me=null;view='feed';toast('Account band ho gaya ⏸️ Login karan te wapis aa jayega');boot()}catch(e){toast(e.message)}}
+async function deleteAccount(){if(!confirm('⚠️ Account HAMESHA layi delete ho jayega — profile, posts, reels, messages sab khatam. Wapis nahi aayega. Pakka?'))return;
+ const typed=prompt('Confirm karan layi DELETE likho:');if(typed!=='DELETE')return toast('Cancel ho gaya, account safe hai');
+ const password=prompt('Password likho:');if(password===null)return;
+ try{await api('/api/account/delete',{method:'POST',json:{password,confirm:'DELETE'}});
+  localStorage.removeItem('token');me=null;view='feed';toast('Account delete ho gaya 🗑️');boot()}catch(e){toast(e.message)}}
 
 // --- Live: WebRTC mesh (host -> har viewer sidha, STUN only) + server frame fallback ---
 const RTC_CFG={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]};
