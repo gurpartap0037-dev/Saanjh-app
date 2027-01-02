@@ -169,7 +169,8 @@ nav span{position:relative;flex:1;cursor:pointer;padding:6px 0;border-radius:999
 .fxchip{flex:0 0 auto;background:#262626;color:#fff;border:2px solid transparent;border-radius:999px;padding:8px 14px;font-size:14px;cursor:pointer}
 .fxchip.on{border-color:#f5c542;background:#3a2f10;font-weight:700}
 .camwrap{position:fixed;inset:0;background:#000;z-index:100;display:flex;flex-direction:column}
-.camwrap video.camview,.camwrap img.camview{flex:1;width:100%;object-fit:cover;min-height:0;background:#111}
+.camwrap video.camview,.camwrap img.camview,.camwrap canvas.camview{flex:1;width:100%;object-fit:cover;min-height:0;background:#111}
+.fxprevwrap{position:relative}.fxprevwrap canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:12px}
 .cambar{display:flex;align-items:center;justify-content:space-between;padding:12px 16px calc(14px + env(safe-area-inset-bottom));gap:10px}
 .camround{width:52px;height:52px;border-radius:50%;background:#262626;color:#fff;font-size:22px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
 .shutter{width:74px;height:74px;border-radius:50%;background:#fff;border:5px solid #f5c542;cursor:pointer;flex:none}
@@ -736,29 +737,102 @@ function create(kind){if(!me)return auth('login');chosenEffect='original';fileBa
  <div class="prog" id="prog"><i id="progf"></i></div><p class="err" id="e"></p>
  <div class="postbar"><button type="button" class="primary" id="postbtn" onclick="doCreate()">${t('post')}</button></div></div>`;setMusicSource('online')}
 let chosenEffect='original',fileBaked=false;
-const EFFECTS=[['original','Original','none'],['bright','✨ Bright','brightness(1.25) contrast(1.1) saturate(1.3)'],['bw','⚫ Black-White','grayscale(1) contrast(1.1)'],['warm','🔆 Warm','sepia(.35) saturate(1.4) hue-rotate(-10deg) brightness(1.05)'],['cool','❄️ Cool','saturate(1.1) hue-rotate(15deg) brightness(1.05) contrast(1.05)'],['vintage','📼 Vintage','sepia(.6) contrast(.9) brightness(1.05) saturate(.8)']];
+// Instagram-style effects only
+const EFFECTS=[['original','Original','none'],
+ ['beauty','💄 Beauty','brightness(1.18) saturate(1.25) contrast(.92)'],
+ ['glow','🌟 Glow','brightness(1.3) saturate(1.35) contrast(1.02)'],
+ ['sparkle','✨ Sparkle','brightness(1.15) saturate(1.3)'],
+ ['hearts','💖 Hearts','brightness(1.1) saturate(1.35) hue-rotate(-8deg)'],
+ ['shades','🕶️ Shades','saturate(1.45) contrast(1.12) brightness(1.05)'],
+ ['crown','👑 Crown','brightness(1.15) saturate(1.3) sepia(.18)'],
+ ['bgblur','🌫️ BG Blur','brightness(1.05) saturate(1.15)'],
+ ['film','🎞️ Film','sepia(.45) contrast(1.05) brightness(1.02) saturate(.85)'],
+ ['neon','🌈 Neon','saturate(2) contrast(1.15) hue-rotate(12deg) brightness(1.08)']];
+const fxSeed=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+// Ik hi canvas engine: camera preview/record, story/post photo bake, live stream/frame — teeno jagah same effect bake hunda hai.
+function drawFxFrame(x,src,W,H,t,mirror){
+ const sw=src.videoWidth||src.width,sh=src.videoHeight||src.height;if(!sw||!sh)return;
+ const scale=Math.max(W/sw,H/sh),w=sw*scale,h=sh*scale,dx=(W-w)/2,dy=(H-h)/2,fx=chosenEffect;
+ const drawSrc=(filter,alpha,comp)=>{x.save();x.globalAlpha=alpha==null?1:alpha;if(comp)x.globalCompositeOperation=comp;
+  x.filter=filter||'none';if(mirror){x.translate(W,0);x.scale(-1,1)}x.drawImage(src,dx,dy,w,h);x.restore()};
+ x.save();x.clearRect(0,0,W,H);
+ if(fx==='bgblur'){
+  drawSrc('blur(18px) brightness(.92) saturate(1.2)');
+  x.save();x.beginPath();x.ellipse(W/2,H*.48,W*.40,H*.44,0,0,Math.PI*2);x.clip();
+  drawSrc('brightness(1.08) saturate(1.2)');x.restore();
+  x.save();x.strokeStyle='rgba(255,255,255,.35)';x.lineWidth=Math.max(2,W*.006);x.shadowColor='rgba(255,255,255,.8)';x.shadowBlur=18;
+  x.beginPath();x.ellipse(W/2,H*.48,W*.40,H*.44,0,0,Math.PI*2);x.stroke();x.restore();
+ }else{
+  drawSrc(fxFilter());
+  if(fx==='beauty'){drawSrc('blur(7px) brightness(1.22) saturate(1.2)',.5,'soft-light');
+   const g=x.createRadialGradient(W/2,H*.42,10,W/2,H*.42,W*.75);g.addColorStop(0,'rgba(255,220,230,.28)');g.addColorStop(1,'rgba(255,220,230,0)');
+   x.globalCompositeOperation='screen';x.fillStyle=g;x.fillRect(0,0,W,H)}
+  if(fx==='glow'){drawSrc('blur(16px) brightness(1.45) saturate(1.5)',.55,'screen');
+   const g=x.createRadialGradient(W/2,H*.4,10,W/2,H*.4,W*.85);g.addColorStop(0,'rgba(255,240,200,.35)');g.addColorStop(1,'rgba(255,240,200,0)');
+   x.globalCompositeOperation='screen';x.fillStyle=g;x.fillRect(0,0,W,H)}
+  if(fx==='neon'){const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,'rgba(255,0,180,.30)');g.addColorStop(.5,'rgba(120,0,255,.16)');g.addColorStop(1,'rgba(0,220,255,.30)');
+   x.globalCompositeOperation='screen';x.fillStyle=g;x.fillRect(0,0,W,H);x.globalCompositeOperation='source-over';
+   x.strokeStyle='#ff2fd6';x.lineWidth=Math.max(3,W*.01);x.shadowColor='#00e5ff';x.shadowBlur=24;x.strokeRect(4,4,W-8,H-8);x.shadowBlur=0}
+  if(fx==='hearts'){x.fillStyle='rgba(255,80,140,.13)';x.fillRect(0,0,W,H);
+   x.textAlign='center';x.textBaseline='middle';
+   for(let i=0;i<16;i++){const px=fxSeed(i*3+1)*W,sp=.05+fxSeed(i*3+2)*.09;
+    const py=H-(((t/1000)*sp+fxSeed(i*3+3))%1.15)*H,size=W*(.05+fxSeed(i*7)*.07);
+    x.globalAlpha=.55+.45*Math.sin(t/300+i);x.font=size+'px serif';
+    x.fillText(i%3?'💖':'❤️',px+Math.sin(t/500+i*2)*W*.02,py)}x.globalAlpha=1}
+  if(fx==='sparkle'){x.fillStyle='#fff';x.shadowColor='#ffe98a';x.shadowBlur=14;
+   for(let i=0;i<42;i++){const px=fxSeed(i*5+1)*W,py=fxSeed(i*5+2)*H;
+    const tw=.35+.65*Math.abs(Math.sin(t/280+i*1.7)),r=W*.012*tw+2;
+    x.globalAlpha=tw;x.beginPath();
+    x.moveTo(px,py-r*2.2);x.quadraticCurveTo(px,py,px+r*2.2,py);x.quadraticCurveTo(px,py,px,py+r*2.2);
+    x.quadraticCurveTo(px,py,px-r*2.2,py);x.quadraticCurveTo(px,py,px,py-r*2.2);x.fill()}
+   x.globalAlpha=1;x.shadowBlur=0}
+  if(fx==='shades'||fx==='crown'){x.textAlign='center';x.textBaseline='middle';
+   x.shadowColor='rgba(0,0,0,.45)';x.shadowBlur=16;
+   if(fx==='shades'){x.font=(W*.62)+'px serif';x.fillText('🕶️',W/2,H*.34)}
+   else{x.font=(W*.5)+'px serif';x.fillText('👑',W/2,H*.20+Math.sin(t/450)*H*.012)}
+   x.shadowBlur=0}
+  if(fx==='film'){const g=x.createRadialGradient(W/2,H/2,W*.25,W/2,H/2,W*.85);
+   g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.55)');x.fillStyle=g;x.fillRect(0,0,W,H);
+   const fr=Math.floor(t/90);x.fillStyle='rgba(255,255,255,.5)';
+   for(let i=0;i<130;i++){x.globalAlpha=fxSeed(fr*131+i)*.5;x.fillRect(fxSeed(fr*57+i*3)*W,fxSeed(fr*91+i*7)*H,1.6,1.6)}
+   x.globalAlpha=.35;x.fillStyle='#fff';
+   for(let i=0;i<3;i++){const sx=((fxSeed(i*13+fr%7)*W)+(t/22*(i+1)))%W;x.fillRect(sx,0,1.2,H)}
+   x.globalAlpha=1;x.fillStyle='#000';x.fillRect(0,0,W,H*.055);x.fillRect(0,H*.945,W,H*.055)}
+ }
+ x.restore()}
+let fxPrevInt=null;
+function stopFxPreview(){if(fxPrevInt){clearInterval(fxPrevInt);fxPrevInt=null}}
+// Gallery/story photo preview te v animated effect overlay (bake time full canvas lagda hai)
+function startFxPreview(img){stopFxPreview();if(!img)return;
+ const wrap=img.parentElement;if(!wrap)return;
+ let cv=wrap.querySelector('canvas.fxoverlay');
+ if(!cv){cv=document.createElement('canvas');cv.className='fxoverlay';wrap.appendChild(cv)}
+ const tick=()=>{const r=img.getBoundingClientRect();if(!r.width)return;
+  cv.width=Math.round(r.width);cv.height=Math.round(r.height);
+  drawFxFrame(cv.getContext('2d'),img,cv.width,cv.height,Date.now(),false)};
+ tick();fxPrevInt=setInterval(tick,66)}
 const fxFilter=()=> (EFFECTS.find(e=>e[0]===chosenEffect)||EFFECTS[0])[2];
 function fxRowHtml(){return `<div class="fxrow">${EFFECTS.map(e=>`<span class="fxchip${chosenEffect===e[0]?' on':''}" data-fx="${e[0]}" onclick="pickEffect('${e[0]}')">${e[1]}</span>`).join('')}</div>`}
 function pickEffect(name){chosenEffect=name;
  document.querySelectorAll('.fxchip').forEach(c=>c.classList.toggle('on',c.dataset.fx===name));
- const img=$('#prevImg');if(img)img.style.filter=fxFilter();
- const cv=$('#camView');if(cv)cv.style.filter=fxFilter();
- const lv=$('#livePrev');if(lv)lv.style.filter=fxFilter();
+ const img=$('#prevImg');if(img){img.style.filter='none';startFxPreview(img)}
+ // camera/live canvas preview loop aape nava effect la lainda hai
  if(camRawCanvas)drawCamPhoto()}
-function previewFile(input,fromCamera){const f=input.files[0];if(!f)return;
+function previewFile(input,fromCamera,baked){const f=input.files[0];if(!f)return;
  if(input.id!=='file'){const dt=new DataTransfer();dt.items.add(f);$('#file').files=dt.files}
  fileBaked=false;const url=URL.createObjectURL(f);
  $('#prev').innerHTML=f.type.startsWith('video')
   ?`<video src="${url}" controls playsinline style="width:100%;max-height:50vh;border-radius:12px"></video>`
-  :`<img id="prevImg" src="${url}" style="width:100%;max-height:50vh;object-fit:cover;border-radius:12px;filter:${fxFilter()}">`+fxRowHtml()+`<p class="musicnote">Effect choose karo, post/story te ohi lagega ✨</p>`}
+  :`<div class="fxprevwrap"><img id="prevImg" src="${url}" style="width:100%;max-height:50vh;object-fit:cover;border-radius:12px;display:block"></div>`+(baked?`<p class="musicnote">Effect lag gaya ✨</p>`:fxRowHtml()+`<p class="musicnote">Effect choose karo, post/story te ohi lagega ✨</p>`);
+ const pi=$('#prevImg');if(pi&&!baked){if(pi.complete)startFxPreview(pi);else pi.onload=()=>startFxPreview(pi)}else stopFxPreview()}
 async function bakeImage(f){const bmp=await createImageBitmap(f).catch(()=>null);
  const img=bmp||await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(f)});
  const scale=Math.min(1,1600/Math.max(img.width,img.height));
  const c=document.createElement('canvas');c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
- const x=c.getContext('2d');x.filter=fxFilter();x.drawImage(img,0,0,c.width,c.height);
+ drawFxFrame(c.getContext('2d'),img,c.width,c.height,1400,false);
  return new Promise(res=>c.toBlob(res,'image/jpeg',.9))}
 // Camera: live preview + effects, photo bake, video record (canvas filter + mic), phone-camera fallback
-let camStream=null,camFacing='environment',camRecorder=null,camChunks=[],camTimerInt=null,camSecs=0,camRawCanvas=null,camBlob=null,camBlobKind='',camDrawInt=null;
+let camStream=null,camFacing='environment',camRecorder=null,camChunks=[],camTimerInt=null,camSecs=0,camRawCanvas=null,camBlob=null,camBlobKind='',camDrawInt=null,camPrevInt=null,camSnapFacing='environment';
 function camOverlay(html){$('#overlay').innerHTML=`<div class="camwrap">${html}</div>`}
 // Simple constraints only (facingMode + audio): width/height ideal kadh dite, kujh phones te prompt hi nahi aanda c.
 // Mic fail hove ta video-only, fer bilkul plain video — har step te permission prompt da mauka milda hai.
@@ -773,14 +847,16 @@ async function openCamera(){camBlob=null;camRawCanvas=null;
  try{await startCamStream()}catch(e){camFallback('Camera nahi khulya. Camera kholo dabao te Allow karo, ja phone camera to lao:',e)}}
 async function startCamStream(){stopCamStream();
  camStream=await getCamStream(camFacing);
- camOverlay(`<video id="camView" class="camview" autoplay playsinline muted style="filter:${fxFilter()}"></video>
+ camOverlay(`<video id="camView" autoplay playsinline muted style="display:none"></video><canvas id="camCanvas" class="camview" width="540" height="960"></canvas>
   <div>${fxRowHtml()}</div>
   <div class="cambar"><span class="camround" onclick="closeCamera()" title="Band karo">✕</span>
    <span class="camround" id="camRecBtn" onclick="toggleRecord()" title="Video record">🎥</span>
    <span class="shutter" onclick="snapPhoto()" title="Photo lao"></span>
    <span class="camtimer" id="camTimer"></span>
    <span class="camround" onclick="flipCamera()" title="Camera badlo">🔄</span></div>`);
- const cv=$('#camView');cv.srcObject=camStream;cv.play().catch(()=>{})}
+ const cv=$('#camView');cv.srcObject=camStream;cv.play().catch(()=>{});
+ if(camPrevInt)clearInterval(camPrevInt);
+ camPrevInt=setInterval(()=>{const c=$('#camCanvas'),v=$('#camView');if(c&&v&&v.videoWidth)drawFxFrame(c.getContext('2d'),v,c.width,c.height,Date.now(),camFacing==='user')},50)}
 function camFallback(msg,err){camOverlay(`<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center">
   <p style="font-size:44px;margin:0">📷</p><p>${esc(msg)}</p>
   ${camErrTxt(err)?`<p class="muted" id="camErr">${esc(camErrTxt(err))}</p>`:''}
@@ -788,7 +864,8 @@ function camFallback(msg,err){camOverlay(`<div style="flex:1;display:flex;flex-d
   <button class="gold" style="width:100%;max-width:320px;padding:14px" onclick="closeCamera();document.querySelector('#camPhotoFile').click()">📷 Photo lao</button>
   <button class="primary" style="width:100%;max-width:320px;padding:14px" onclick="closeCamera();document.querySelector('#camVideoFile').click()">🎥 Video lao</button>
   <button style="width:100%;max-width:320px;padding:12px" onclick="closeCamera()">Cancel</button></div>`)}
-function stopCamStream(){if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}
+function stopCamStream(){if(camPrevInt){clearInterval(camPrevInt);camPrevInt=null}
+ if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}
  if(camDrawInt){clearInterval(camDrawInt);camDrawInt=null}
  if(camTimerInt){clearInterval(camTimerInt);camTimerInt=null}}
 function closeCamera(){if(camRecorder&&camRecorder.state==='recording'){camRecorder.onstop=null;camRecorder.stop()}camRecorder=null;stopCamStream();closeOverlay()}
@@ -796,10 +873,10 @@ async function flipCamera(){camFacing=camFacing==='environment'?'user':'environm
  try{await startCamStream()}catch{camFacing=camFacing==='environment'?'user':'environment';try{await startCamStream()}catch(e){camFallback('Dooja camera nahi khulya. Camera kholo dabao, ja phone camera to lao:',e)}}}
 function snapPhoto(){const v=$('#camView');if(!v||!v.videoWidth)return;
  camRawCanvas=document.createElement('canvas');camRawCanvas.width=v.videoWidth;camRawCanvas.height=v.videoHeight;
- camRawCanvas.getContext('2d').drawImage(v,0,0);camBlobKind='photo';stopCamStream();drawCamPhoto()}
+ camRawCanvas.getContext('2d').drawImage(v,0,0);camBlobKind='photo';camSnapFacing=camFacing;stopCamStream();drawCamPhoto()}
 function drawCamPhoto(){if(!camRawCanvas)return;
  const c=document.createElement('canvas');c.width=camRawCanvas.width;c.height=camRawCanvas.height;
- const x=c.getContext('2d');x.filter=fxFilter();x.drawImage(camRawCanvas,0,0);
+ drawFxFrame(c.getContext('2d'),camRawCanvas,c.width,c.height,1400,camSnapFacing==='user');
  c.toBlob(b=>{camBlob=b;const url=URL.createObjectURL(b);
   camOverlay(`<img class="camview" src="${url}">
    <div>${fxRowHtml()}</div>
@@ -811,7 +888,7 @@ function toggleRecord(){if(camRecorder&&camRecorder.state==='recording'){camReco
  let stream=camStream;
  try{const c=document.createElement('canvas');c.width=v.videoWidth||720;c.height=v.videoHeight||1280;
   const x=c.getContext('2d');
-  camDrawInt=setInterval(()=>{x.filter=fxFilter();x.drawImage(v,0,0,c.width,c.height)},33);
+  camDrawInt=setInterval(()=>drawFxFrame(x,v,c.width,c.height,Date.now(),camFacing==='user'),33);
   stream=c.captureStream(30);
   camStream.getAudioTracks().forEach(t=>stream.addTrack(t));
  }catch{stream=camStream}
@@ -835,7 +912,7 @@ function useCamFile(){if(!camBlob)return;
  const ext=camBlobKind==='photo'?'jpg':(camBlob.type.includes('mp4')?'mp4':'webm');
  const f=new File([camBlob],'saanjh-camera.'+ext,{type:camBlob.type||(camBlobKind==='photo'?'image/jpeg':'video/webm')});
  const dt=new DataTransfer();dt.items.add(f);const inp=$('#file');inp.files=dt.files;
- closeCamera();previewFile(inp,true);fileBaked=true;
+ closeCamera();previewFile(inp,true,true);fileBaked=true;
  const img=$('#prevImg');if(img)img.style.filter='none';
  toast(camBlobKind==='photo'?'Photo ready 📷 hun Post karo':'Video ready 🎥 hun Post karo')}
 async function doCreate(){let f=$('#file').files[0];if(!f)return $('#e').textContent='Photo/video choose karo';
@@ -1069,7 +1146,7 @@ async function openLiveSetup(){if(!me)return auth('login');
  if(liveHost&&liveHost.id)return toast('Tusi pehla hi live ho 🔴');
  chosenEffect='original';
  liveHost={id:null,stream:null,outStream:null,facing:'user',peers:new Map(),signalSince:0,frameBusy:false,started:0,comments:[],viewers:0,hearts:0,title:''};
- $('#overlay').innerHTML=`<div class="livewrap"><video id="livePrev" class="livevideo mirror" autoplay playsinline muted></video>
+ $('#overlay').innerHTML=`<div class="livewrap"><video id="livePrev" autoplay playsinline muted style="display:none"></video><canvas id="liveCanvas" class="livevideo" width="360" height="640"></canvas>
   <div class="livehead"><span class="livebadge">🔴 LIVE</span><span class="livetitle">Live setup</span><span class="livex" onclick="cancelLiveSetup()">✕</span></div>
   <div class="livebottom"><input id="liveTitle" placeholder="Live da title (optional) — Hong Kong to live 🇭🇰" maxlength="80">
   <div>${fxRowHtml()}</div>
@@ -1081,7 +1158,10 @@ async function openLiveSetup(){if(!me)return auth('login');
  try{await startLiveStream()}catch(e){liveSetupFail(e)}}
 async function startLiveStream(){if(liveHost.stream)liveHost.stream.getTracks().forEach(t=>t.stop());
  liveHost.stream=await getCamStream(liveHost.facing);
- const v=$('#livePrev');if(v){v.srcObject=liveHost.stream;v.classList.toggle('mirror',liveHost.facing==='user');v.style.filter=fxFilter();v.play().catch(()=>{})}}
+ const v=$('#livePrev');if(v){v.srcObject=liveHost.stream;v.play().catch(()=>{})}
+ if(liveHost.prevInt)clearInterval(liveHost.prevInt);
+ liveHost.prevInt=setInterval(()=>{const c=$('#liveCanvas'),vv=$('#livePrev');
+  if(c&&vv&&vv.videoWidth)drawFxFrame(c.getContext('2d'),vv,c.width,c.height,Date.now(),liveHost.facing==='user')},66)}
 // Camera fail = dead button nahi: button 'Camera kholo' ban janda hai, user tap (gesture) te
 // getUserMedia dobara mangda hai ta jo Chrome permission prompt dikhave. Error naam screen te.
 function liveSetupFail(e){const b=$('#goLiveBtn');
@@ -1099,28 +1179,26 @@ async function flipLiveCamera(){if(!liveHost||liveHost.id)return;
  liveHost.facing=liveHost.facing==='user'?'environment':'user';
  try{await startLiveStream()}catch{liveHost.facing=liveHost.facing==='user'?'environment':'user';
   try{await startLiveStream()}catch(e){liveSetupFail(e)}}}
-function cancelLiveSetup(){if(liveHost&&!liveHost.id){if(liveHost.stream)liveHost.stream.getTracks().forEach(t=>t.stop());liveHost=null}closeOverlay()}
+function cancelLiveSetup(){if(liveHost&&!liveHost.id){if(liveHost.prevInt)clearInterval(liveHost.prevInt);if(liveHost.stream)liveHost.stream.getTracks().forEach(t=>t.stop());liveHost=null}closeOverlay()}
 async function startLive(){if(!liveHost)return;if(!liveHost.stream)return retryLiveCamera();
  const btn=$('#goLiveBtn');btn.disabled=true;btn.textContent='Live shuru ho riha…';
  try{const d=await api('/api/live/start',{method:'POST',json:{title:($('#liveTitle')?.value||'').trim()}});
   liveHost.id=d.live.id;liveHost.title=d.live.title;liveHost.started=d.live.started;
  }catch(e){btn.disabled=false;btn.textContent='🔴 Go Live';return toast(e.message)}
  const canvas=document.createElement('canvas');canvas.width=360;canvas.height=640;liveHost.canvas=canvas;
- const draw=()=>{const v=$('#livePrev');if(!v||!v.videoWidth)return;const x=canvas.getContext('2d');
-  const scale=Math.max(canvas.width/v.videoWidth,canvas.height/v.videoHeight),w=v.videoWidth*scale,h=v.videoHeight*scale;
-  x.save();x.filter=fxFilter();
-  if(liveHost.facing==='user'){x.translate(canvas.width,0);x.scale(-1,1)}
-  x.drawImage(v,(canvas.width-w)/2,(canvas.height-h)/2,w,h);x.restore()};
+ if(liveHost.prevInt){clearInterval(liveHost.prevInt);liveHost.prevInt=null}
+ const draw=()=>{const v=$('#livePrev');if(v&&v.videoWidth)drawFxFrame(canvas.getContext('2d'),v,canvas.width,canvas.height,Date.now(),liveHost.facing==='user')};
  draw();liveHost.drawInt=setInterval(draw,66);
  try{liveHost.outStream=canvas.captureStream(15);liveHost.stream.getAudioTracks().forEach(t=>liveHost.outStream.addTrack(t))}
  catch{liveHost.outStream=liveHost.stream}
- $('#overlay').innerHTML=`<div class="livewrap"><video id="livePrev" class="livevideo${liveHost.facing==='user'?' mirror':''}" autoplay playsinline muted style="filter:${fxFilter()}"></video>
+ $('#overlay').innerHTML=`<div class="livewrap"><video id="livePrev" autoplay playsinline muted style="display:none"></video><span id="liveCanvasSlot"></span>
   <div class="livehead"><span class="livebadge">🔴 LIVE</span><span class="livemeta" id="liveHostMeta"></span><span class="livex" onclick="confirmEndLive()">✕</span></div>
   <div class="livebottom">${liveHost.title?`<div class="livetitleview">${esc(liveHost.title)}</div>`:''}
   <div id="liveHostComments" class="livecomments"></div>
   <div>${fxRowHtml()}</div>
   <button class="livebtn" onclick="confirmEndLive()">⏹ Live band karo</button></div></div>`;
- $('#livePrev').srcObject=liveHost.stream;
+ $('#livePrev').srcObject=liveHost.stream;$('#livePrev').play().catch(()=>{});
+ canvas.className='livevideo';$('#liveCanvasSlot').replaceWith(canvas);
  updateLiveHostMeta();
  sendLiveFrame();liveHost.frameInt=setInterval(sendLiveFrame,700);
  liveHost.pollInt=setInterval(pollLiveHost,1500);pollLiveHost();
@@ -1161,7 +1239,7 @@ async function handleLiveOffer(sig){const h=liveHost;if(!h||!h.id)return;const v
  }catch{pc.close();h.peers.delete(viewerId);liveSignal('host',viewerId,'bye',{reason:'error'},h.id)}}
 function confirmEndLive(){if(confirm('Live band karna hai?'))endLive()}
 async function endLive(){const h=liveHost;if(!h)return;liveHost=null;
- ['drawInt','frameInt','pollInt','tickInt'].forEach(k=>{if(h[k])clearInterval(h[k])});
+ ['drawInt','frameInt','pollInt','tickInt','prevInt'].forEach(k=>{if(h[k])clearInterval(h[k])});
  h.peers.forEach(pc=>{try{pc.close()}catch{}});h.peers.clear();
  if(h.stream)h.stream.getTracks().forEach(t=>t.stop());
  if(h.wake)h.wake.release().catch(()=>{});
