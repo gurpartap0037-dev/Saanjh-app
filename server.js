@@ -51,7 +51,24 @@ const ONLINE_MS = 2 * 60e3;
 const isOnline = u => !!(u && u.last_seen && now() - u.last_seen <= ONLINE_MS);
 function touchSeen(u) { if (!u) return; const t = now();
   if (!u.last_seen || t - u.last_seen >= 30e3) { db.prepare('UPDATE users SET last_seen=? WHERE id=?').run(t, u.id); u.last_seen = t; } }
-const pub = u => u && ({ id: u.id, username: u.username, name: u.name, avatar: u.avatar, bio: u.bio, country: u.country, lang: u.lang, privacy: u.privacy, is_owner: !!u.is_owner,
+// --- Live (in-memory: ik server instance layi; host frame/heartbeat 20s na aave ta live aape band) ---
+// Video: WebRTC mesh (host har viewer nu sidha stream, STUN only) + frame fallback server to.
+const lives = new Map();
+const LIVE_TTL_MS = 20e3;
+function liveActive(l) { if (!l || l.ended) return false;
+  if (now() - l.updated > LIVE_TTL_MS) { l.ended = true; l.endedAt = now(); return false; } return true; }
+function pruneLives() { for (const [id, l] of lives) { liveActive(l); if (l.ended && now() - (l.endedAt || 0) > 120e3) lives.delete(id); } }
+function liveOfUser(userId) { pruneLives(); for (const l of lives.values()) if (l.hostId === userId && liveActive(l)) return l; return null; }
+function liveViewerCount(l) { const t = now(); let n = 0;
+  for (const [k, ts] of l.viewers) { if (t - ts > 12e3) l.viewers.delete(k); else if (k !== 'u:' + l.hostId) n++; } return n; }
+function liveRow(l, viewer) { const host = db.prepare('SELECT * FROM users WHERE id=?').get(l.hostId);
+  return { id: l.id, title: l.title, started: l.started, ended: !liveActive(l), viewers: liveViewerCount(l),
+    hearts: l.hearts, frame_seq: l.frameSeq, host: host ? { id: host.id, username: host.username, name: host.name, avatar: host.avatar, is_online: isOnline(host) } : null,
+    comments: l.comments.slice(-50) }; }
+function visibleLives(viewer) { pruneLives(); return [...lives.values()].filter(l => liveActive(l))
+  .filter(l => { const h = db.prepare('SELECT * FROM users WHERE id=?').get(l.hostId); return h && canSee(viewer, h); })
+  .sort((a, b) => b.started - a.started).map(l => liveRow(l, viewer)); }
+const pub = u => u && ({ id: u.id, username: u.username, name: u.name, avatar: u.avatar, bio: u.bio, country: u.country, lang: u.lang, privacy: u.privacy, is_owner: !!u.is_owner, is_live: !!liveOfUser(u.id), live_id: (liveOfUser(u.id) || {}).id || null,
   is_online: isOnline(u), last_seen: u.last_seen || null,
   posts: db.prepare('SELECT COUNT(*) c FROM posts WHERE user_id=?').get(u.id).c,
   total_views: db.prepare('SELECT COALESCE(SUM(views),0) c FROM posts WHERE user_id=?').get(u.id).c,
@@ -279,7 +296,7 @@ const server = http.createServer(async (req, res) => {
       const stories = db.prepare('SELECT s.*,u.username,u.avatar,u.privacy,u.last_seen FROM stories s JOIN users u ON u.id=s.user_id WHERE s.created>? ORDER BY s.created DESC').all(now() - 864e5)
         .filter(s => canSee(me, { id: s.user_id, privacy: s.privacy }))
         .map(({ privacy, ...s }) => ({ ...s, is_online: isOnline(s), likes: db.prepare('SELECT COUNT(*) c FROM story_likes WHERE story_id=?').get(s.id).c, liked: me ? !!db.prepare('SELECT 1 FROM story_likes WHERE story_id=? AND user_id=?').get(s.id, me.id) : false, seen: me ? !!db.prepare('SELECT 1 FROM story_views WHERE story_id=? AND user_id=?').get(s.id, me.id) : false }));
-      return send(res, 200, { posts: rows.map(r => postRow(r, me)), stories }); }
+      return send(res, 200, { posts: rows.map(r => postRow(r, me)), stories, lives: visibleLives(me) }); }
     if (p === '/api/reels') { const rows = db.prepare("SELECT * FROM posts WHERE kind='reel' ORDER BY created DESC LIMIT 100").all()
       .filter(r => canSee(me, db.prepare('SELECT * FROM users WHERE id=?').get(r.user_id))); return send(res, 200, { posts: rows.map(r => postRow(r, me)) }); }
     if (p === '/api/explore') { const q = '%' + (url.searchParams.get('q') || '') + '%';
@@ -314,6 +331,82 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true, id: post.id, views: r.views, counted: r.counted }); }
     if ((m = p.match(/^\/api\/posts\/(\d+)\/comments$/)) && req.method === 'GET') { const post = db.prepare('SELECT * FROM posts WHERE id=?').get(+m[1]); if (!post) return send(res, 404, { error: 'post not found' });
       return send(res, 200, threadedComments(post.id)); }
+    // --- Live endpoints (guest vekh sakda hai je host public hai; comment/host layi login) ---
+    if (p === '/api/live' && req.method === 'GET') return send(res, 200, { lives: visibleLives(me) });
+    if (p === '/api/live/start' && req.method === 'POST') { if (!me) return send(res, 401, { error: 'login first' });
+      const { title } = await json(req).catch(() => ({}));
+      const old = liveOfUser(me.id); if (old) { old.ended = true; old.endedAt = now(); }
+      const live = { id: crypto.randomBytes(9).toString('base64url'), hostId: me.id,
+        title: String(title || '').replace(/[\u0000-\u001f<>"]/g, '').trim().slice(0, 80),
+        started: now(), updated: now(), ended: false, endedAt: 0, frame: null, frameSeq: 0,
+        comments: [], commentSeq: 0, hearts: 0, viewers: new Map(), signals: [], signalSeq: 0 };
+      lives.set(live.id, live);
+      for (const f of db.prepare('SELECT follower FROM follows WHERE following=?').all(me.id))
+        notify(f.follower, me.id, 'live', me.id, me.username + ' is live 🔴' + (live.title ? ' ' + live.title : ''));
+      return send(res, 200, { live: liveRow(live, me) }); }
+    if ((m = p.match(/^\/api\/live\/([A-Za-z0-9_-]+)(?:\/(frame|end|heartbeat|comments|like|signal|signals))?$/))) {
+      pruneLives(); const live = lives.get(m[1]); const action = m[2] || '';
+      if (!live) return send(res, 404, { error: 'live nahi milya' });
+      const host = db.prepare('SELECT * FROM users WHERE id=?').get(live.hostId);
+      const isHost = !!(me && me.id === live.hostId);
+      if (!isHost && (!host || !canSee(me, host))) return send(res, 403, { error: 'private account' });
+      if (!action && req.method === 'GET') {
+        const vk = me && !isHost ? 'u:' + me.id : (/^[A-Za-z0-9_-]{4,64}$/.test(url.searchParams.get('viewer') || '') ? 'g:' + url.searchParams.get('viewer') : '');
+        if (vk && liveActive(live)) live.viewers.set(vk, now());
+        return send(res, 200, { live: liveRow(live, me) }); }
+      if (action === 'frame' && req.method === 'GET') {
+        if (!liveActive(live)) return send(res, 410, { error: 'live band ho gaya' });
+        if (!live.frame) return send(res, 404, { error: 'frame aje nahi aaya' });
+        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': live.frame.length, 'Cache-Control': 'no-store', 'X-Frame-Seq': String(live.frameSeq), 'Access-Control-Allow-Origin': '*' });
+        return res.end(live.frame); }
+      if (action === 'frame' && req.method === 'POST') {
+        if (!isHost) return send(res, 403, { error: 'sirf host frame bhej sakda hai' });
+        if (!liveActive(live)) return send(res, 410, { error: 'live band ho gaya' });
+        const { image } = await json(req);
+        const mm = String(image || '').match(/^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/);
+        if (!mm || mm[1].length > 400e3) return send(res, 400, { error: 'frame galat ja vadda hai' });
+        live.frame = Buffer.from(mm[1], 'base64'); live.frameSeq++; live.updated = now();
+        return send(res, 200, { ok: true, frame_seq: live.frameSeq, viewers: liveViewerCount(live) }); }
+      if (action === 'heartbeat' && req.method === 'POST') {
+        if (!isHost) return send(res, 403, { error: 'sirf host' });
+        if (!liveActive(live)) return send(res, 410, { error: 'live band ho gaya' });
+        live.updated = now(); return send(res, 200, { ok: true, viewers: liveViewerCount(live), hearts: live.hearts }); }
+      if (action === 'end' && req.method === 'POST') {
+        if (!isHost) return send(res, 403, { error: 'sirf host live band kar sakda hai' });
+        live.ended = true; live.endedAt = now(); live.frame = null;
+        return send(res, 200, { ok: true, ended: true, viewers: liveViewerCount(live), hearts: live.hearts }); }
+      if (action === 'comments' && req.method === 'POST') {
+        if (!me) return send(res, 401, { error: 'login first' });
+        if (!liveActive(live)) return send(res, 410, { error: 'live band ho gaya' });
+        const { text } = await json(req); const clean = String(text || '').trim().slice(0, 200);
+        if (!clean) return send(res, 400, { error: 'comment empty' });
+        const c = { id: ++live.commentSeq, username: me.username, avatar: me.avatar, text: clean, created: now() };
+        live.comments.push(c); if (live.comments.length > 200) live.comments.splice(0, live.comments.length - 200);
+        return send(res, 200, { comment: c, comments: live.comments.slice(-50) }); }
+      if (action === 'like' && req.method === 'POST') {
+        if (!liveActive(live)) return send(res, 410, { error: 'live band ho gaya' });
+        live.hearts++; return send(res, 200, { ok: true, hearts: live.hearts }); }
+      if (action === 'signal' && req.method === 'POST') {
+        if (!liveActive(live)) return send(res, 410, { error: 'live band ho gaya' });
+        const { from, to, type, data } = await json(req);
+        const okId = v => v === 'host' || /^[A-Za-z0-9_-]{4,64}$/.test(String(v || ''));
+        if (!okId(from) || !okId(to) || from === to || !['offer', 'answer', 'ice', 'bye'].includes(type))
+          return send(res, 400, { error: 'signal galat hai' });
+        if (from === 'host' && !isHost) return send(res, 403, { error: 'sirf host' });
+        if (JSON.stringify(data || {}).length > 20000) return send(res, 400, { error: 'signal vadda hai' });
+        if (isHost) live.updated = now();
+        const sig = { id: ++live.signalSeq, from, to, type, data: data || {}, created: now() };
+        live.signals.push(sig);
+        live.signals = live.signals.filter(x => now() - x.created < 90e3).slice(-500);
+        return send(res, 200, { ok: true, id: sig.id }); }
+      if (action === 'signals' && req.method === 'GET') {
+        const who = url.searchParams.get('for') || '';
+        if (who === 'host' && !isHost) return send(res, 403, { error: 'sirf host' });
+        if (!/^(host|[A-Za-z0-9_-]{4,64})$/.test(who)) return send(res, 400, { error: 'for galat hai' });
+        const since = +url.searchParams.get('since') || 0;
+        if (isHost && liveActive(live)) live.updated = now();
+        return send(res, 200, { signals: live.signals.filter(x => x.to === who && x.id > since), ended: !liveActive(live) }); }
+      return send(res, 404, { error: 'not found' }); }
     // auth required below
     if (!me) return send(res, 401, { error: 'login first' });
     if (p === '/api/admin/stats' && req.method === 'GET') { if (!me.is_owner) return send(res, 403, { error: 'owner only' });
