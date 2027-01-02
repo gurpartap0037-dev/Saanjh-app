@@ -27,6 +27,7 @@ input,select,textarea{width:100%;background:#1a1a1a;color:#fff;border:1px solid 
 .ondot.big{width:21px;height:21px;right:3px;bottom:3px;border-width:3.5px}
 .ondot.storydot{width:17px;height:17px;right:2px;bottom:2px;border-width:3px}
 .onlinetxt{color:#31d158;font-weight:600;font-size:13.5px}
+.lastactive{display:block;font-size:13px}
 span.avatar{display:inline-flex;align-items:center;justify-content:center}
 .mediawrap{position:relative;background:#111}.mediawrap img.media,.mediawrap video{width:100%;max-height:78vh;object-fit:cover;background:#111;display:block}
 .soundbtn{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.6);border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:17px;cursor:pointer;z-index:3}
@@ -267,9 +268,11 @@ setInterval(()=>{if(me&&view!=='notifications'&&!document.hidden)refreshNotifBad
 function avatar(u){const inner=u&&u.avatar?`<img class="avatar" src="${u.avatar}">`:`<span class="avatar">${esc((u?.username||'?')[0].toUpperCase())}</span>`;
  return `<span class="avwrap" data-presence="${esc(u?.username||'')}">${inner}${u&&u.is_online?'<span class="ondot" title="Online"></span>':''}</span>`}
 function onlineTxt(u){return `<span class="onlinetxt" data-presence-text="${esc(u?.username||'')}"${u&&u.is_online?'':' style="display:none"'}>● Online</span>`}
+function lastActiveLabel(ts){if(!ts)return 'last active —';const m=Math.floor((Date.now()-ts)/6e4);if(m<1)return 'last active just now';if(m<60)return `last active ${m} min ago`;const h=Math.floor(m/60);if(h<24)return `last active ${h} hr ago`;const d=Math.floor(h/24);if(d<30)return `last active ${d} day${d===1?'':'s'} ago`;return 'last active '+new Date(ts).toLocaleDateString()}
+function lastActiveTxt(u){return `<span class="muted lastactive" data-presence-lastactive="${esc(u?.username||'')}"${u&&u.is_online?' style="display:none"':''}>${lastActiveLabel(u?.last_seen)}</span>`}
 // Presence: heartbeat every 30s while logged in + refresh green dots in place (no re-render, videos keep playing)
 async function refreshPresence(){if(document.hidden)return;
- const names=[...new Set([...document.querySelectorAll('[data-presence],[data-presence-text]')].map(el=>el.dataset.presence||el.dataset.presenceText).filter(Boolean))];
+ const names=[...new Set([...document.querySelectorAll('[data-presence],[data-presence-text],[data-presence-lastactive]')].map(el=>el.dataset.presence||el.dataset.presenceText||el.dataset.presenceLastactive).filter(Boolean))];
  try{const d=await api('/api/presence',{method:'POST',json:{usernames:names}});
   if(me){me.is_online=true;me.last_seen=d.last_seen}
   const st=d.users||{};
@@ -278,6 +281,7 @@ async function refreshPresence(){if(document.hidden)return;
    if(u.is_online&&!dot){dot=document.createElement('span');dot.className='ondot'+(el.classList.contains('pavatar')?' big':el.classList.contains('storywrap')?' storydot':'');dot.title='Online';el.appendChild(dot)}
    else if(!u.is_online&&dot)dot.remove()});
   document.querySelectorAll('[data-presence-text]').forEach(el=>{const u=st[el.dataset.presenceText];if(u)el.style.display=u.is_online?'':'none'});
+  document.querySelectorAll('[data-presence-lastactive]').forEach(el=>{const u=st[el.dataset.presenceLastactive];if(u){el.style.display=u.is_online?'none':'';el.textContent=lastActiveLabel(u.last_seen)}});
  }catch{}}
 setInterval(refreshPresence,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPresence()});
@@ -693,7 +697,7 @@ async function admin(){if(!me)return auth('login');if(!me.is_owner)return go('pr
  <div style="text-align:center;padding:10px 0"><div style="font-size:56px;font-weight:800;color:#f5c542;line-height:1">${d.totalUsers}</div><div class="muted">Total users · kul lok</div></div>
  <div style="display:flex;gap:8px;text-align:center"><div style="flex:1"><b style="font-size:24px">${d.totalPosts}</b><br><span class="muted">Posts</span></div><div style="flex:1"><b style="font-size:24px">${d.totalReels}</b><br><span class="muted">Reels</span></div><div style="flex:1"><b style="font-size:24px">👁 ${fmtNum(d.totalViews||0)}</b><br><span class="muted">Total views</span></div></div></div>
  <h3 class="card">Users (${d.users.length})</h3>`+
- d.users.map(u=>`<div class="row" onclick="go('user','${u.username}')">${avatar(u)}<div class="grow"><b>${esc(u.username)}${u.is_owner?' 👑':''}</b> ${onlineTxt(u)}<br><span class="muted">${esc(u.name||'')}${u.country?' · '+esc(u.country):''}</span><br><span class="muted">${u.posts} posts · 👁 ${fmtNum(u.views||0)} views · ${u.followers} followers${u.joined?' · joined '+new Date(u.joined).toLocaleDateString():''}</span></div></div>`).join('')}
+ d.users.map(u=>`<div class="row" onclick="go('user','${u.username}')">${avatar(u)}<div class="grow"><b>${esc(u.username)}${u.is_owner?' 👑':''}</b> ${onlineTxt(u)}<br><span class="muted">${esc(u.name||'')}${u.country?' · '+esc(u.country):''}</span>${lastActiveTxt(u)}<span class="muted" style="display:block">${u.posts} posts · 👁 ${fmtNum(u.views||0)} views · ${u.followers} followers${u.joined?' · joined '+new Date(u.joined).toLocaleDateString():''}</span></div></div>`).join('')}
 function settings(){if(!me)return auth('login');
  $('#app').innerHTML=backBar(t('settings'))+`<div class="card">
  ${me.is_owner?`<button class="gold" style="width:100%" onclick="go('admin')">👑 Owner</button>`:''}
