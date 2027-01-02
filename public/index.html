@@ -84,6 +84,16 @@ nav span{position:relative;flex:1;cursor:pointer;padding:6px 0;border-radius:999
 .songmeta{flex:none;color:#888;font-size:12px;text-align:right}
 .musicnote{color:#888;font-size:12px;line-height:1.4;margin:2px 14px 12px}
 .musicempty{color:#999;text-align:center;padding:22px 14px;font-size:14px}
+.spotrow{display:flex;gap:8px;margin:12px 14px 2px}.spotrow input{margin:0;flex:1;min-width:0;border-radius:12px;background:#1c1c1c}.spotrow button{flex:none;border-radius:12px;padding:0 16px;background:#1db954;color:#000;font-weight:700}
+.spotcard{display:flex;align-items:center;gap:11px;margin:10px 14px;padding:10px 12px;border:1px solid rgba(29,185,84,.55);background:#0c1f13;border-radius:14px;color:#fff;text-decoration:none}
+.spotcard img{width:46px;height:46px;flex:none;border-radius:9px;object-fit:cover}
+.spotcard .spotico{width:46px;height:46px;flex:none;border-radius:9px;background:#1db954;color:#000;display:flex;align-items:center;justify-content:center;font-size:22px}
+.spotcard b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spotcard small{display:block;color:#9fd8b4;font-size:12px;margin-top:2px}
+.spotcard .spotplay{margin-left:auto;flex:none;width:36px;height:36px;border-radius:50%;background:#1db954;color:#000;display:flex;align-items:center;justify-content:center;font-size:15px}
+.reel .spotcard{margin:8px 0 0;padding:8px 10px;max-width:300px}.reel .spotcard img,.reel .spotcard .spotico{width:36px;height:36px}
+.smusic .spotcard{margin:8px 0 0;background:rgba(12,31,19,.88)}
+body.light .spotcard{background:#e9f9ee;color:#111}body.light .spotcard small{color:#137a3a}
 .postbar{position:sticky;bottom:calc(82px + env(safe-area-inset-bottom));z-index:12;margin-top:16px;padding:10px 0 2px;background:linear-gradient(transparent,#000 28%)}
 .postbar button{width:100%;padding:14px;border-radius:13px;font-size:16px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.55)}
 .msg{max-width:75%;padding:10px 14px;border-radius:18px;margin:6px 14px;background:#262626;width:fit-content}.msg.me{background:#0095f6;margin-left:auto}
@@ -274,7 +284,18 @@ const onlineSrc=u=>'/api/song-stream?u='+encodeURIComponent(u);
 const musicSrc=p=>!p||!p.music?'':(p.music.startsWith('https://')?onlineSrc(p.music):isCustomMusic(p)?p.music:'/music/'+p.music+'.mp3');
 const cleanSongName=n=>String(n||'').split(/[\\/]/).pop().replace(/\.(mp3|m4a|ogg|wav)$/i,'').replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim().slice(0,60)||'Apna song';
 const musicLabel=p=>isCustomMusic(p)?(p.music_name||cleanSongName(p.music)):musicName(p.music);
-let chosenMusic='', previewAudio=null, previewId='', musicCat='All', musicSource='online', onlineLoaded=false, navDepth=0, customSong=null, onlineSongs=[], onlineSong=null, onlineSeq=0;
+const spotifyNorm=u=>{const m=String(u||'').match(/(?:open\.spotify\.com\/(?:intl-[a-z]{2}\/)?|spotify:)(track|album|playlist|artist|episode|show)[\/:]([A-Za-z0-9]{10,30})/i);return m?'https://open.spotify.com/'+m[1].toLowerCase()+'/'+m[2]:''};
+function spotifyCard(p){if(!p||!p.spotify_url)return'';const url=spotifyNorm(p.spotify_url);if(!url)return'';
+ return `<a class="spotcard" href="${url}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${p.spotify_thumb?`<img loading="lazy" decoding="async" src="${esc(p.spotify_thumb)}" alt="">`:'<span class="spotico">🎧</span>'}<span style="flex:1;min-width:0"><b>${esc(p.spotify_name||'Spotify song')}</b><small>Spotify te suno · gaana Spotify te chalega</small></span><span class="spotplay">▶</span></a>`}
+function applySpotify(){const inp=$('#spotifyUrl');const url=spotifyNorm(inp?inp.value:'');
+ if(!url){toast('Spotify link sahi nahi hai. Spotify app cho link copy karke paste karo.');return}
+ clearCustomSong();onlineSong=null;spotifyLink=url;chosenMusic='spotify';
+ document.querySelectorAll('.musicrow').forEach(r=>r.classList.remove('sel'));
+ if(previewAudio)previewAudio.pause();previewId='';
+ setMusicSelected('Spotify link lag gaya — gaana Spotify te chalega');
+ const prev=$('#spotifyPrev');if(prev)prev.innerHTML=spotifyCard({spotify_url:url,spotify_name:'Spotify song'});
+ toast('Spotify link lag gaya 🎧')}
+let chosenMusic='', previewAudio=null, previewId='', musicCat='All', musicSource='online', onlineLoaded=false, navDepth=0, customSong=null, onlineSongs=[], onlineSong=null, onlineSeq=0, spotifyLink='';
 const t=k=>(I[lang]||I.en)[k]||k, $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function richText(text){return esc(text).replace(/#([\p{L}\p{N}_]{1,50})/gu,(m,tag)=>`<span class="richlink" onclick="event.stopPropagation();go('hashtag','${tag.toLowerCase()}')">#${tag}</span>`).replace(/@([a-z0-9._]{3,30})/gi,(m,u)=>`<span class="richlink" onclick="event.stopPropagation();closeOverlay();go('user','${u.toLowerCase()}')">@${u}</span>`)}
 function applyTheme(th){const t=th||(me&&me.settings&&me.settings.theme)||localStorage.saanjhTheme||'dark';document.body.classList.toggle('light',t==='light');localStorage.saanjhTheme=t;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#ffffff':'#000000'}
@@ -290,20 +311,23 @@ function songCover(seed,icon){const palettes=[['#f5c542','#e1306c'],['#6228d7','
 const CAT_ICON={Bhangra:'🥁',Party:'🎉',Romantic:'❤️',Comedy:'😂',Sad:'💔',Wedding:'💍',Travel:'🚗',Attitude:'👑',Calm:'🌿',Birthday:'🎂'};
 function setMusicSource(src){musicSource=src;const box=$('#musicBox');if(box)box.classList.toggle('online',src==='online');
  document.querySelectorAll('.musictab').forEach(b=>b.classList.toggle('on',b.dataset.source===src));
- const local=$('#localMusicPanel'),online=$('#onlineMusicPanel');if(local)local.style.display=src==='local'?'':'none';if(online)online.style.display=src==='online'?'':'none';
+ const local=$('#localMusicPanel'),online=$('#onlineMusicPanel'),spot=$('#spotifyPanel');
+ if(local)local.style.display=src==='local'?'':'none';if(online)online.style.display=src==='online'?'':'none';if(spot)spot.style.display=src==='spotify'?'':'none';
+ const srch=document.querySelector('.musicsearch'),apna=document.querySelector('.apnasong');
+ if(srch)srch.style.display=src==='spotify'?'none':'';if(apna)apna.style.display=src==='spotify'?'none':'';
  const q=$('#musicq');if(q)q.placeholder=src==='online'?'Song ja singer labho…':'Saanjh song ja singer labho…';
  if(src==='online'&&!onlineLoaded){onlineLoaded=true;searchOnline('')}}
 function musicSearchInput(){if(musicSource==='local')filterMusic()}
 function musicSearchGo(){if(musicSource==='online')searchOnline($('#musicq')?.value||'');else filterMusic()}
 function onlineChip(q){const input=$('#musicq');if(input)input.value=q;document.querySelectorAll('#onlineChips .chip').forEach(c=>c.classList.toggle('on',c.dataset.q===q));searchOnline(q)}
-function pickMusic(id){if(id!=='custom')clearCustomSong();if(id!=='online')onlineSong=null;chosenMusic=id;document.querySelectorAll('.musicrow').forEach(r=>r.classList.toggle('sel',r.dataset.music===id));
- setMusicSelected(id==='custom'&&customSong?customSong.name:id==='online'&&onlineSong?onlineSong.title+' • '+onlineSong.artist:id?musicName(id):'');
+function pickMusic(id){if(id!=='custom')clearCustomSong();if(id!=='online')onlineSong=null;if(id!=='spotify'){spotifyLink='';const sp=$('#spotifyPrev');if(sp)sp.innerHTML=''}chosenMusic=id;document.querySelectorAll('.musicrow').forEach(r=>r.classList.toggle('sel',r.dataset.music===id));
+ setMusicSelected(id==='custom'&&customSong?customSong.name:id==='online'&&onlineSong?onlineSong.title+' • '+onlineSong.artist:id==='spotify'&&spotifyLink?'Spotify link lag gaya — gaana Spotify te chalega':id?musicName(id):'');
  if(previewAudio)previewAudio.pause();previewId=id;
  document.querySelectorAll('.playbtn[data-play]').forEach(b=>b.textContent=b.dataset.play===id?'⏸':'▶');
  if(id==='custom'&&customSong){previewAudio=new Audio(customSong.url);previewAudio.loop=true;previewAudio.play().catch(()=>{})}
  else if(id==='online'&&onlineSong){previewAudio=new Audio(onlineSrc(onlineSong.stream));previewAudio.loop=true;previewAudio.play().catch(()=>toast('Song play nahi ho riha, hor try karo'))}
- else if(id){previewAudio=new Audio('/music/'+id+'.mp3');previewAudio.loop=true;previewAudio.play().catch(()=>{})}}
-function pickOnline(i){onlineSong=onlineSongs[i];if(!onlineSong)return;chosenMusic='online';
+ else if(id&&id!=='spotify'){previewAudio=new Audio('/music/'+id+'.mp3');previewAudio.loop=true;previewAudio.play().catch(()=>{})}}
+function pickOnline(i){onlineSong=onlineSongs[i];if(!onlineSong)return;spotifyLink='';chosenMusic='online';
  document.querySelectorAll('.musicrow').forEach(r=>r.classList.toggle('sel',r.dataset.music==='online:'+i));
  setMusicSelected(onlineSong.title+' • '+onlineSong.artist);
  if(previewAudio)previewAudio.pause();previewId='online:'+i;
@@ -421,7 +445,7 @@ function mediaHtml(p,full=false){const inner=p.kind==='reel'
  ?`<video src="${p.media}#t=0.1" preload="none"${poster(p)} playsinline loop muted></video><span class="soundbtn" onclick="event.stopPropagation();toggleSound(this)">🔇</span>`
  :`<img loading="lazy" decoding="async" class="media" src="${p.media}">`;
  return `<div class="mediawrap" onclick="tapMedia(event,${p.id},${full?1:0})"><div class="bigheart">❤️</div>${inner}</div>`}
-function musicHtml(p){return p.music?`<audio src="${musicSrc(p)}" loop preload="none"></audio><div class="caption muted">🎵 ${esc(musicLabel(p))}${p.music_credit?`<br><small>${esc(p.music_credit)}</small>`:''}</div>`:''}
+function musicHtml(p){return (p.music?`<audio src="${musicSrc(p)}" loop preload="none"></audio><div class="caption muted">🎵 ${esc(musicLabel(p))}${p.music_credit?`<br><small>${esc(p.music_credit)}</small>`:''}</div>`:'')+spotifyCard(p)}
 function toggleSound(btn){const box=btn.closest('.post,.reel')||btn.closest('.mediawrap');const v=box.querySelector('video');if(!v)return;
  const a=box.querySelector('audio');v.muted=!v.muted;btn.textContent=v.muted?'🔇':'🔊';
  if(!v.muted){if(a)a.pause();v.play().catch(()=>{})}else if(a&&!v.paused)a.play().catch(()=>{})}
@@ -549,12 +573,12 @@ function openStory(userId){const groups=storyGroups();
  const show=()=>{const g=ordered[gi],items=g.items,s=items[i];if(!s){closeOverlay();return}
   markStorySeen(s);
   const isVid=/\.(mp4|mov|webm)$/i.test(s.media);
-  $('#overlay').innerHTML=`<div class="modal"><div class="storyview${s.music?' has-music':''}">
+  $('#overlay').innerHTML=`<div class="modal"><div class="storyview${(s.music||s.spotify_url)?' has-music':''}">
    <div class="sbars">${items.map((x,j)=>`<div class="sbar"><i id="sprog${j}" style="width:${j<i?100:0}%"></i></div>`).join('')}</div>
    <span class="x" onclick="closeOverlay()">✕</span>
    <div class="shead">${avatar({username:s.username,avatar:s.avatar,is_online:s.is_online})}<b onclick="closeOverlay();go('user','${s.username}')">${esc(s.username)}</b><span style="color:#ddd">${storyAgo(s.created)}</span></div>
    ${isVid?`<video id="svid" src="${s.media}" autoplay playsinline ${s.music?'muted':''}></video>`:`<img loading="lazy" decoding="async" src="${s.media}">`}
-   ${s.music?`<audio src="${musicSrc(s)}" autoplay loop></audio><div class="smusic">🎵 ${esc(musicLabel(s))}${s.music_credit?`<br><small>${esc(s.music_credit)}</small>`:''}</div>`:''}
+   ${s.music?`<audio src="${musicSrc(s)}" autoplay loop></audio>`:''}${(s.music||s.spotify_url)?`<div class="smusic">${s.music?'🎵 '+esc(musicLabel(s))+(s.music_credit?`<br><small>${esc(s.music_credit)}</small>`:''):''}${spotifyCard(s)}</div>`:''}
    <div class="stap"><div onclick="prevStory()"></div><div onclick="nextStory()"></div></div>
    ${me&&s.user_id!==me.id?`<div class="storyreply"><input id="storyReply" placeholder="Reply to ${esc(s.username)}…" onfocus="clearInterval(window._storyTimer)" onkeydown="if(event.key==='Enter')replyStory(${s.id})"><span class="sheart" data-storylike="${s.id}" onclick="likeStory(${s.id},this)">${s.liked?'❤️':'♡'}</span></div>`:''}
   </div></div>`;
@@ -689,7 +713,7 @@ async function reels(){const d=await api('/api/reels?limit=30');
  $('#app').innerHTML=d.posts.length?`<div class="reelwrap">${d.posts.map(p=>`<div class="reel" data-postid="${p.id}">
   <div class="mediawrap" style="height:100%" onclick="tapMedia(event,${p.id},1)"><div class="bigheart">❤️</div><video src="${p.media}" loop playsinline ${p.music?'muted':''} preload="none"${poster(p)} style="height:100%"></video><span class="soundbtn" style="bottom:96px" onclick="event.stopPropagation();toggleSound(this)">${p.music?'🔇':'🔇'}</span></div>
   ${p.music?`<audio src="${musicSrc(p)}" loop preload="none"></audio>`:''}
-  <div class="info">${avatar(p.user)} <b onclick="go('user','${p.user.username}')" style="cursor:pointer">@${esc(p.user.username)}</b> ${onlineTxt(p.user)}<br><span data-viewcount="${p.id}">👁 ${fmtNum(p.views||0)} views</span><br>${richText(p.caption)}${p.music?'<br>🎵 '+esc(musicLabel(p))+(p.music_credit?'<br><small>'+esc(p.music_credit)+'</small>':''):''}</div>
+  <div class="info">${avatar(p.user)} <b onclick="go('user','${p.user.username}')" style="cursor:pointer">@${esc(p.user.username)}</b> ${onlineTxt(p.user)}<br><span data-viewcount="${p.id}">👁 ${fmtNum(p.views||0)} views</span><br>${richText(p.caption)}${p.music?'<br>🎵 '+esc(musicLabel(p))+(p.music_credit?'<br><small>'+esc(p.music_credit)+'</small>':''):''}${spotifyCard(p)}</div>
   <div class="rail"><div><span data-like data-liked="${p.liked?1:0}" onclick="likePost(${p.id},this)">${p.liked?'❤️':'♡'}</span><small data-reellikecount="${p.id}">${p.likes}</small></div>
   <div><span onclick="openComments(${p.id})">💬</span><small data-commentcount="${p.id}">${p.comments}</small></div>
   <div><span onclick="sharePost(${p.id})">✈</span><small>Share</small></div>
@@ -708,7 +732,7 @@ async function followExplore(u,btn){if(!me)return auth('login');btn.disabled=tru
  try{const d=await api(`/api/users/${u}/follow`,{method:'POST'});
   btn.textContent=d.following?'Following':d.requested?'Requested':t('follow');btn.className=d.following?'':'primary'}catch(e){toast(e.message)}
  btn.disabled=false}
-function create(kind){if(!me)return auth('login');chosenEffect='original';fileBaked=false;chosenMusic='';musicCat='All';musicSource='online';onlineLoaded=false;previewId='';onlineSong=null;onlineSongs=[];clearCustomSong();
+function create(kind){if(!me)return auth('login');chosenEffect='original';fileBaked=false;chosenMusic='';musicCat='All';musicSource='online';onlineLoaded=false;previewId='';onlineSong=null;onlineSongs=[];spotifyLink='';clearCustomSong();
  $('#app').innerHTML=backBar('Create')+`<div class="card createcard">
  <select id="kind"><option value="post"${kind==='story'?'':' selected'}>Photo / Reel post</option><option value="story"${kind==='story'?' selected':''}>Story</option></select>
  <select id="audience"><option value="everyone">Story: Everyone vekh sakda hai 🌍</option><option value="close">Story: Sirf Close Friends ⭐</option></select>
@@ -724,6 +748,7 @@ function create(kind){if(!me)return auth('login');chosenEffect='original';fileBa
   <div class="musictabs">
    <button type="button" class="musictab" data-source="local" onclick="setMusicSource('local')">Saanjh songs</button>
    <button type="button" class="musictab on" data-source="online" onclick="setMusicSource('online')">🌐 Online</button>
+   <button type="button" class="musictab" data-source="spotify" onclick="setMusicSource('spotify')">🎧 Spotify</button>
   </div>
   <div class="musicsearch">
    <input id="musicq" placeholder="Song ja singer labho… (Punjabi, Hindi, Love)" oninput="musicSearchInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();musicSearchGo()}">
@@ -745,6 +770,11 @@ function create(kind){if(!me)return auth('login');chosenEffect='original';fileBa
    <div class="chips" id="onlineChips" style="padding-left:8px;padding-right:8px">${['Trending','Punjabi','Bhangra','Hindi','Love','Romantic','Party','Dance','Pop','Sad','Wedding','Birthday','Attitude'].map(c=>`<span class="chip${c==='Trending'?' on':''}" data-q="${c==='Trending'?'':c}" onclick="onlineChip('${c==='Trending'?'':c}')">${c==='Trending'?'🔥 Trending':c}</span>`).join('')}</div>
    <div class="musicnote" id="onlineNote">🔥 Trending asli awaaz wale songs — ik tap te song lag jayega, ▶ preview layi</div><div id="onlineSongs" class="musiclist"></div>
    <p class="musicnote">Asli awaaz wale online songs. Singer da credit post naal aape lag jayega.</p>
+  </div>
+  <div id="spotifyPanel" class="musicpanel" style="display:none">
+   <div class="spotrow"><input id="spotifyUrl" placeholder="Spotify gaane da link paste karo…" onkeydown="if(event.key==='Enter'){event.preventDefault();applySpotify()}"><button type="button" onclick="applySpotify()">La dyo</button></div>
+   <div id="spotifyPrev"></div>
+   <p class="musicnote">Spotify app vich gaana kholo → Share → Copy link, fer ethe paste karo. <b>Gaana Spotify te chalega, Saanjh app vich nahi</b> — post/story/reel te Spotify card dikhega, tap karan te Spotify khul jayega.</p>
   </div>
  </section>
  <div class="prog" id="prog"><i id="progf"></i></div><p class="err" id="e"></p>
@@ -935,7 +965,8 @@ async function doCreate(){let f=$('#file').files[0];if(!f)return $('#e').textCon
   try{const b=await bakeImage(f);if(b)f=new File([b],'saanjh-photo.jpg',{type:'image/jpeg'})}catch{}}
  const fd=new FormData();fd.append('file',f);fd.append('caption',$('#cap').value);fd.append('kind',$('#kind').value);
  fd.append('audience',$('#audience')?.value||'everyone');
- fd.append('music',(chosenMusic==='custom'||chosenMusic==='online')?'':chosenMusic);
+ fd.append('music',(chosenMusic==='custom'||chosenMusic==='online'||chosenMusic==='spotify')?'':chosenMusic);
+ if(chosenMusic==='spotify'&&spotifyLink)fd.append('spotify_url',spotifyLink);
  if(chosenMusic==='custom'&&customSong){fd.append('audio',customSong.file,customSong.file.name);fd.append('music_name',customSong.name)}
  if(chosenMusic==='online'&&onlineSong){fd.append('music_url',onlineSong.stream);fd.append('music_name',onlineSong.title+' • '+onlineSong.artist);fd.append('music_credit',onlineSong.credit||'')}
  const xhr=new XMLHttpRequest();xhr.open('POST','/api/posts');
