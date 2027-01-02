@@ -34,6 +34,9 @@ if (!db.prepare('PRAGMA table_info(stories)').all().some(c => c.name === 'music'
 if (!db.prepare('PRAGMA table_info(stories)').all().some(c => c.name === 'music_name')) db.exec("ALTER TABLE stories ADD COLUMN music_name TEXT DEFAULT ''");
 if (!db.prepare('PRAGMA table_info(posts)').all().some(c => c.name === 'music_credit')) db.exec("ALTER TABLE posts ADD COLUMN music_credit TEXT DEFAULT ''");
 if (!db.prepare('PRAGMA table_info(stories)').all().some(c => c.name === 'music_credit')) db.exec("ALTER TABLE stories ADD COLUMN music_credit TEXT DEFAULT ''");
+// Spotify link card (2027-01-02): gaana Spotify te chalega, app vich nahi — sirf link card lagda hai
+for (const t of ['posts','stories']) for (const c of ['spotify_url','spotify_name','spotify_thumb'])
+  if (!db.prepare(`PRAGMA table_info(${t})`).all().some(x => x.name === c)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} TEXT DEFAULT ''`);
 if (!db.prepare('PRAGMA table_info(comments)').all().some(c => c.name === 'parent_id')) db.exec("ALTER TABLE comments ADD COLUMN parent_id INTEGER");
 if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'last_seen')) db.exec("ALTER TABLE users ADD COLUMN last_seen INTEGER");
 if (!db.prepare('PRAGMA table_info(messages)').all().some(c => c.name === 'post_id')) db.exec("ALTER TABLE messages ADD COLUMN post_id INTEGER");
@@ -320,6 +323,17 @@ const ONLINE_HOSTS = /(^|\.)(ccmixter\.org|jamendo\.com|soundfreely\.com)$/i;
 function validOnlineMusic(u) { try { const x = new URL(String(u || ''));
   return x.protocol === 'https:' && ONLINE_HOSTS.test(x.hostname) && /\.(mp3|m4a|ogg|wav)(\?|$)/i.test(x.pathname + x.search) && String(u).length < 600 ? x.href : ''; } catch { return ''; } }
 const cleanMusicName = n => String(n || '').replace(/[\u0000-\u001f<>"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 140);
+// Spotify link: share text vichon link kadh ke normalize karo (track/album/playlist/artist/episode/show)
+function validSpotify(u) { const m = String(u || '').match(/(?:open\.spotify\.com\/(?:intl-[a-z]{2}\/)?|spotify:)(track|album|playlist|artist|episode|show)[\/:]([A-Za-z0-9]{10,30})/i);
+  return m ? 'https://open.spotify.com/' + m[1].toLowerCase() + '/' + m[2] : ''; }
+const spotifyCache = new Map();
+async function spotifyMeta(url) { const hit = spotifyCache.get(url); if (hit) return hit;
+  let meta = { name: 'Spotify song', thumb: '' };
+  try { const d = await fetchJson('https://open.spotify.com/oembed?url=' + encodeURIComponent(url), 4000);
+    if (d && d.title) meta.name = cleanMusicName(d.title) || meta.name;
+    try { const t = new URL(d.thumbnail_url || ''); if (t.protocol === 'https:' && /(^|\.)(scdn\.co|spotifycdn\.com)$/i.test(t.hostname)) meta.thumb = t.href; } catch {}
+  } catch {}
+  spotifyCache.set(url, meta); return meta; }
 const MIME = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.png':'image/png', '.jpg':'image/jpeg', '.mp4':'video/mp4', '.webm':'video/webm', '.json':'application/json', '.svg':'image/svg+xml', '.mp3':'audio/mpeg', '.m4a':'audio/mp4', '.ogg':'audio/ogg', '.wav':'audio/wav', '.jpeg':'image/jpeg', '.webp':'image/webp', '.gif':'image/gif', '.mov':'video/quicktime', '.webmanifest':'application/manifest+json' };
 const _gzCache = new Map(); // file -> {mtime, buf} gzip kiti static file (index.html 152KB -> ~35KB)
 function serveFile(res, file) { if (!fs.existsSync(file)) { res.writeHead(404); return res.end('not found'); }
@@ -563,13 +577,17 @@ const server = http.createServer(async (req, res) => { res._req = req;
       const audio = files.audio || null;
       let media, music = MUSIC.includes(fields.music) ? fields.music : '', musicName = '', musicCredit = '';
       const online = validOnlineMusic(fields.music_url);
+      let spotifyUrl = '', spotifyName = '', spotifyThumb = '';
+      if (String(fields.spotify_url || '').trim()) { spotifyUrl = validSpotify(fields.spotify_url);
+        if (!spotifyUrl) return send(res, 400, { error: 'Spotify link sahi nahi hai. Spotify app cho gaane da link copy karke paste karo.' });
+        const meta = await spotifyMeta(spotifyUrl); spotifyName = meta.name; spotifyThumb = meta.thumb; }
       try { if (audio) checkAudio(audio); media = saveFile(file);
         if (audio) { music = saveAudio(audio); musicName = cleanSongName(fields.music_name || audio.filename); }
         else if (online) { music = online; musicName = cleanMusicName(fields.music_name) || 'Online song'; musicCredit = cleanMusicName(fields.music_credit).slice(0, 300); } }
       catch (e) { return send(res, 400, { error: e.message }); }
       const kind = fields.kind === 'story' ? 'story' : (file.mime.includes('video') || /\.(mp4|mov|webm)$/i.test(media) ? 'reel' : 'photo');
-      if (kind === 'story') { const closeOnly = fields.audience === 'close' ? 1 : 0; const r = db.prepare('INSERT INTO stories(user_id,media,music,music_name,music_credit,created,close_only) VALUES(?,?,?,?,?,?,?)').run(me.id, media, music, musicName, musicCredit, now(), closeOnly); return send(res, 200, { id: r.lastInsertRowid, kind, music, music_name: musicName, music_credit: musicCredit, close_only: !!closeOnly }); }
-      const r = db.prepare('INSERT INTO posts(user_id,kind,media,caption,music,music_name,music_credit,created) VALUES(?,?,?,?,?,?,?,?)').run(me.id, kind, media, fields.caption || '', music, musicName, musicCredit, now());
+      if (kind === 'story') { const closeOnly = fields.audience === 'close' ? 1 : 0; const r = db.prepare('INSERT INTO stories(user_id,media,music,music_name,music_credit,created,close_only,spotify_url,spotify_name,spotify_thumb) VALUES(?,?,?,?,?,?,?,?,?,?)').run(me.id, media, music, musicName, musicCredit, now(), closeOnly, spotifyUrl, spotifyName, spotifyThumb); return send(res, 200, { id: r.lastInsertRowid, kind, music, music_name: musicName, music_credit: musicCredit, spotify_url: spotifyUrl, spotify_name: spotifyName, spotify_thumb: spotifyThumb, close_only: !!closeOnly }); }
+      const r = db.prepare('INSERT INTO posts(user_id,kind,media,caption,music,music_name,music_credit,created,spotify_url,spotify_name,spotify_thumb) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(me.id, kind, media, fields.caption || '', music, musicName, musicCredit, now(), spotifyUrl, spotifyName, spotifyThumb);
       notifyMentions(fields.caption||'',me,r.lastInsertRowid,'a post'); return send(res, 200, { post: postRow(db.prepare('SELECT * FROM posts WHERE id=?').get(r.lastInsertRowid), me) }); }
     if ((m = p.match(/^\/api\/posts\/(\d+)$/)) && (req.method === 'PUT' || req.method === 'DELETE')) { const post=db.prepare('SELECT * FROM posts WHERE id=?').get(+m[1]); if(!post)return send(res,404,{error:'post not found'});
       if(post.user_id!==me.id)return send(res,403,{error:'sirf apni post badal sakde ho'});
