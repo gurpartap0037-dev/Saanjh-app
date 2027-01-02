@@ -760,13 +760,19 @@ async function bakeImage(f){const bmp=await createImageBitmap(f).catch(()=>null)
 // Camera: live preview + effects, photo bake, video record (canvas filter + mic), phone-camera fallback
 let camStream=null,camFacing='environment',camRecorder=null,camChunks=[],camTimerInt=null,camSecs=0,camRawCanvas=null,camBlob=null,camBlobKind='',camDrawInt=null;
 function camOverlay(html){$('#overlay').innerHTML=`<div class="camwrap">${html}</div>`}
+// Simple constraints only (facingMode + audio): width/height ideal kadh dite, kujh phones te prompt hi nahi aanda c.
+// Mic fail hove ta video-only, fer bilkul plain video — har step te permission prompt da mauka milda hai.
+async function getCamStream(facing){
+ try{return await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:true})}
+ catch(e1){try{return await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false})}
+  catch(e2){return navigator.mediaDevices.getUserMedia({video:true,audio:false})}}}
+const camErrTxt=e=>e&&e.name?'Error: '+e.name:'';
 async function openCamera(){camBlob=null;camRawCanvas=null;
- if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return camFallback('Es browser vich live camera nahi khulda.');
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return camFallback('Es browser vich live camera nahi khulda.',{name:'NotSupportedError'});
  camOverlay(`<div style="flex:1;display:flex;align-items:center;justify-content:center" class="muted">Camera khul riha hai… 📷</div>`);
- try{await startCamStream()}catch(e){camFallback('Camera permission nahi mili. Phone camera to lao:')}}
+ try{await startCamStream()}catch(e){camFallback('Camera nahi khulya. Camera kholo dabao te Allow karo, ja phone camera to lao:',e)}}
 async function startCamStream(){stopCamStream();
- camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:camFacing,width:{ideal:1280},height:{ideal:720}},audio:true})
-  .catch(()=>navigator.mediaDevices.getUserMedia({video:{facingMode:camFacing},audio:false}));
+ camStream=await getCamStream(camFacing);
  camOverlay(`<video id="camView" class="camview" autoplay playsinline muted style="filter:${fxFilter()}"></video>
   <div>${fxRowHtml()}</div>
   <div class="cambar"><span class="camround" onclick="closeCamera()" title="Band karo">✕</span>
@@ -774,9 +780,11 @@ async function startCamStream(){stopCamStream();
    <span class="shutter" onclick="snapPhoto()" title="Photo lao"></span>
    <span class="camtimer" id="camTimer"></span>
    <span class="camround" onclick="flipCamera()" title="Camera badlo">🔄</span></div>`);
- $('#camView').srcObject=camStream}
-function camFallback(msg){camOverlay(`<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center">
+ const cv=$('#camView');cv.srcObject=camStream;cv.play().catch(()=>{})}
+function camFallback(msg,err){camOverlay(`<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center">
   <p style="font-size:44px;margin:0">📷</p><p>${esc(msg)}</p>
+  ${camErrTxt(err)?`<p class="muted" id="camErr">${esc(camErrTxt(err))}</p>`:''}
+  <button class="gold" style="width:100%;max-width:320px;padding:14px" onclick="openCamera()">📷 Camera kholo</button>
   <button class="gold" style="width:100%;max-width:320px;padding:14px" onclick="closeCamera();document.querySelector('#camPhotoFile').click()">📷 Photo lao</button>
   <button class="primary" style="width:100%;max-width:320px;padding:14px" onclick="closeCamera();document.querySelector('#camVideoFile').click()">🎥 Video lao</button>
   <button style="width:100%;max-width:320px;padding:12px" onclick="closeCamera()">Cancel</button></div>`)}
@@ -785,7 +793,7 @@ function stopCamStream(){if(camStream){camStream.getTracks().forEach(t=>t.stop()
  if(camTimerInt){clearInterval(camTimerInt);camTimerInt=null}}
 function closeCamera(){if(camRecorder&&camRecorder.state==='recording'){camRecorder.onstop=null;camRecorder.stop()}camRecorder=null;stopCamStream();closeOverlay()}
 async function flipCamera(){camFacing=camFacing==='environment'?'user':'environment';
- try{await startCamStream()}catch{camFacing=camFacing==='environment'?'user':'environment';try{await startCamStream()}catch{camFallback('Dooja camera nahi khulya. Phone camera to lao:')}}}
+ try{await startCamStream()}catch{camFacing=camFacing==='environment'?'user':'environment';try{await startCamStream()}catch(e){camFallback('Dooja camera nahi khulya. Camera kholo dabao, ja phone camera to lao:',e)}}}
 function snapPhoto(){const v=$('#camView');if(!v||!v.videoWidth)return;
  camRawCanvas=document.createElement('canvas');camRawCanvas.width=v.videoWidth;camRawCanvas.height=v.videoHeight;
  camRawCanvas.getContext('2d').drawImage(v,0,0);camBlobKind='photo';stopCamStream();drawCamPhoto()}
@@ -1067,21 +1075,32 @@ async function openLiveSetup(){if(!me)return auth('login');
   <div>${fxRowHtml()}</div>
   <div style="display:flex;gap:10px;align-items:center"><button class="camround" onclick="flipLiveCamera()" title="Camera badlo">🔄</button>
   <button class="livebtn" id="goLiveBtn" style="flex:1;margin:0" onclick="startLive()">🔴 Go Live</button></div>
-  <p class="livenote">Followers nu notification jayegi. Camera + mic permission chahidi hai.</p></div></div>`;
- if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return liveSetupFail();
- try{await startLiveStream()}catch(e){liveSetupFail()}}
+  <p class="livenote">Followers nu notification jayegi. Camera + mic permission chahidi hai.</p>
+  <p class="livenote" id="liveCamErr" style="color:#ffb3b3"></p></div></div>`;
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return liveSetupFail({name:'NotSupportedError'});
+ try{await startLiveStream()}catch(e){liveSetupFail(e)}}
 async function startLiveStream(){if(liveHost.stream)liveHost.stream.getTracks().forEach(t=>t.stop());
- liveHost.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:liveHost.facing,width:{ideal:720},height:{ideal:1280}},audio:true})
-  .catch(()=>navigator.mediaDevices.getUserMedia({video:{facingMode:liveHost.facing},audio:false}));
- const v=$('#livePrev');if(v){v.srcObject=liveHost.stream;v.classList.toggle('mirror',liveHost.facing==='user');v.style.filter=fxFilter()}}
-function liveSetupFail(){const b=$('#goLiveBtn');if(b){b.disabled=true;b.textContent='Camera nahi khulya 📷'}
- toast('Camera permission nahi mili — Chrome/PWA vich kholo, APK vich camera band ho sakda hai')}
+ liveHost.stream=await getCamStream(liveHost.facing);
+ const v=$('#livePrev');if(v){v.srcObject=liveHost.stream;v.classList.toggle('mirror',liveHost.facing==='user');v.style.filter=fxFilter();v.play().catch(()=>{})}}
+// Camera fail = dead button nahi: button 'Camera kholo' ban janda hai, user tap (gesture) te
+// getUserMedia dobara mangda hai ta jo Chrome permission prompt dikhave. Error naam screen te.
+function liveSetupFail(e){const b=$('#goLiveBtn');
+ if(b){b.disabled=false;b.textContent='📷 Camera kholo';b.onclick=retryLiveCamera}
+ const err=$('#liveCamErr');
+ if(err)err.textContent='Camera nahi khulya'+(camErrTxt(e)?' ('+camErrTxt(e)+')':'')+' — Camera kholo dabao, fer Allow karo.'}
+async function retryLiveCamera(){if(!liveHost||liveHost.id)return;
+ const b=$('#goLiveBtn');if(b){b.disabled=true;b.textContent='Camera khul riha… 📷'}
+ const err=$('#liveCamErr');if(err)err.textContent='';
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return liveSetupFail({name:'NotSupportedError'});
+ try{await startLiveStream();
+  if(b){b.disabled=false;b.textContent='🔴 Go Live';b.onclick=startLive}}
+ catch(e){liveSetupFail(e)}}
 async function flipLiveCamera(){if(!liveHost||liveHost.id)return;
  liveHost.facing=liveHost.facing==='user'?'environment':'user';
  try{await startLiveStream()}catch{liveHost.facing=liveHost.facing==='user'?'environment':'user';
-  try{await startLiveStream()}catch{liveSetupFail()}}}
+  try{await startLiveStream()}catch(e){liveSetupFail(e)}}}
 function cancelLiveSetup(){if(liveHost&&!liveHost.id){if(liveHost.stream)liveHost.stream.getTracks().forEach(t=>t.stop());liveHost=null}closeOverlay()}
-async function startLive(){if(!liveHost||!liveHost.stream)return liveSetupFail();
+async function startLive(){if(!liveHost)return;if(!liveHost.stream)return retryLiveCamera();
  const btn=$('#goLiveBtn');btn.disabled=true;btn.textContent='Live shuru ho riha…';
  try{const d=await api('/api/live/start',{method:'POST',json:{title:($('#liveTitle')?.value||'').trim()}});
   liveHost.id=d.live.id;liveHost.title=d.live.title;liveHost.started=d.live.started;
