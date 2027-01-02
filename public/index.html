@@ -250,9 +250,9 @@ body.light .dangerbtn{background:#fff0f0;border-color:#f3c2c2}
 body.light .switch i{background:#ccc}body.light .switch input:checked+i{background:#0095f6}
 body.light nav{box-shadow:0 6px 24px rgba(0,0,0,.18);border:1px solid #e3e3e3}
 </style></head><body>
-<header id="topbar"><img src="/logo.png" onclick="go('feed')"><b onclick="go('feed')">Saanjh</b><div class="sp"></div><span class="hicon" id="notifHeart" onclick="go('notifications')" title="Notifications">♡<span class="notifbadge" id="notifBadge" style="display:none"></span></span><span class="hicon" onclick="go('create')" title="Create">＋</span></header>
-<div class="installbar" id="installBar"><img src="/icon-192.png" alt="Saanjh"><div class="it"><b>Install Saanjh app</b><br><span id="installHint">Get it on your home screen</span></div><button class="gold" id="installBtn" onclick="installApp()">Install</button><button onclick="dismissInstall()" aria-label="Close">✕</button></div>
-<div class="installbar" id="notifBar"><img src="/icon-192.png" alt="Saanjh"><div class="it"><b>Notifications on karo 🔔</b><br><span>Message aave ta turant pata laggega</span></div><button class="gold" onclick="enableNotifs()">On karo</button><button onclick="dismissNotifBar()" aria-label="Close">✕</button></div>
+<header id="topbar"><img loading="lazy" decoding="async" src="/logo.png" onclick="go('feed')"><b onclick="go('feed')">Saanjh</b><div class="sp"></div><span class="hicon" id="notifHeart" onclick="go('notifications')" title="Notifications">♡<span class="notifbadge" id="notifBadge" style="display:none"></span></span><span class="hicon" onclick="go('create')" title="Create">＋</span></header>
+<div class="installbar" id="installBar"><img loading="lazy" decoding="async" src="/icon-192.png" alt="Saanjh"><div class="it"><b>Install Saanjh app</b><br><span id="installHint">Get it on your home screen</span></div><button class="gold" id="installBtn" onclick="installApp()">Install</button><button onclick="dismissInstall()" aria-label="Close">✕</button></div>
+<div class="installbar" id="notifBar"><img loading="lazy" decoding="async" src="/icon-192.png" alt="Saanjh"><div class="it"><b>Notifications on karo 🔔</b><br><span>Message aave ta turant pata laggega</span></div><button class="gold" onclick="enableNotifs()">On karo</button><button onclick="dismissNotifBar()" aria-label="Close">✕</button></div>
 <main id="app"><div class="loadwrap"><div class="spinner"></div>Loading…</div></main>
 <nav id="nav" style="display:none"><span data-v="feed" onclick="go('feed')" title="Home"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></span><span data-v="reels" onclick="go('reels')" title="Reels"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M3 8h18M8 3l3 5M14 3l3 5"/><path d="m10.5 12 4.5 2.7-4.5 2.7z"/></svg></span><span data-v="messages" onclick="go('messages')" title="Messages"><span class="msgbadge" id="msgBadge" style="display:none"></span><svg viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg></span><span data-v="explore" onclick="go('explore')" title="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.5-4.5"/></svg></span><span data-v="profile" id="navProfile" onclick="go('profile')" title="Profile">◉</span></nav>
 <div id="overlay"></div>
@@ -386,7 +386,7 @@ async function refreshNotifBadge(){if(!me||!localStorage.token){setNotifBadge(0)
   }
   alertsPrimed=true;
  }catch{}}
-setInterval(()=>{if(me)refreshNotifBadge()},10000);
+setInterval(()=>{if(me)refreshNotifBadge()},20000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me)refreshNotifBadge()});
 function maybeNotifBar(){const b=$('#notifBar');if(!b)return;
  const show=me&&('Notification' in window)&&Notification.permission==='default'&&!localStorage.saanjhNotifDismissed;
@@ -396,7 +396,7 @@ async function enableNotifs(){try{const p=await Notification.requestPermission()
  if(p==='granted'){toast('Notifications on ho gayia 🔔');dismissNotifBar()}
  else if(p==='denied'){toast('Notification band hai, browser settings to on karo');dismissNotifBar()}
 }catch{}}
-function avatar(u){const inner=u&&u.avatar?`<img class="avatar" src="${u.avatar}">`:`<span class="avatar">${esc((u?.username||'?')[0].toUpperCase())}</span>`;
+function avatar(u){const inner=u&&u.avatar?`<img loading="lazy" decoding="async" class="avatar" src="${u.avatar}">`:`<span class="avatar">${esc((u?.username||'?')[0].toUpperCase())}</span>`;
  return `<span class="avwrap" data-presence="${esc(u?.username||'')}">${inner}${u&&u.is_online?'<span class="ondot" title="Online"></span>':''}</span>`}
 function onlineTxt(u){return `<span class="onlinetxt" data-presence-text="${esc(u?.username||'')}"${u&&u.is_online?'':' style="display:none"'}>● Online</span>`}
 function lastActiveLabel(ts){if(!ts)return 'last active —';const m=Math.floor((Date.now()-ts)/6e4);if(m<1)return 'last active just now';if(m<60)return `last active ${m} min ago`;const h=Math.floor(m/60);if(h<24)return `last active ${h} hr ago`;const d=Math.floor(h/24);if(d<30)return `last active ${d} day${d===1?'':'s'} ago`;return 'last active '+new Date(ts).toLocaleDateString()}
@@ -418,8 +418,8 @@ setInterval(refreshPresence,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPresence()});
 function poster(p){return p.media.includes('-s.mp4')?` poster="${p.media.replace('-s.mp4','.jpg')}"`:''}
 function mediaHtml(p,full=false){const inner=p.kind==='reel'
- ?`<video src="${p.media}#t=0.1" preload="metadata"${poster(p)} playsinline loop muted></video><span class="soundbtn" onclick="event.stopPropagation();toggleSound(this)">🔇</span>`
- :`<img class="media" src="${p.media}">`;
+ ?`<video src="${p.media}#t=0.1" preload="none"${poster(p)} playsinline loop muted></video><span class="soundbtn" onclick="event.stopPropagation();toggleSound(this)">🔇</span>`
+ :`<img loading="lazy" decoding="async" class="media" src="${p.media}">`;
  return `<div class="mediawrap" onclick="tapMedia(event,${p.id},${full?1:0})"><div class="bigheart">❤️</div>${inner}</div>`}
 function musicHtml(p){return p.music?`<audio src="${musicSrc(p)}" loop preload="none"></audio><div class="caption muted">🎵 ${esc(musicLabel(p))}${p.music_credit?`<br><small>${esc(p.music_credit)}</small>`:''}</div>`:''}
 function toggleSound(btn){const box=btn.closest('.post,.reel')||btn.closest('.mediawrap');const v=box.querySelector('video');if(!v)return;
@@ -453,12 +453,12 @@ window.addEventListener('popstate',e=>{navDepth=Math.max(0,navDepth-1);closeOver
 function closeOverlay(){cleanupLiveView();$('#overlay').innerHTML='';if(window._storyTimer)clearInterval(window._storyTimer)}
 async function boot(){try{me=(await api('/api/me')).user;lang=me.lang||lang;applyTheme(me.settings&&me.settings.theme)}catch{me=null;applyTheme()}
  refreshNotifBadge();refreshPresence();maybeNotifBar();
- $('#nav').style.display=me?'flex':'none';if(me&&me.avatar)$('#navProfile').innerHTML=`<img src="${me.avatar}">`;
+ $('#nav').style.display=me?'flex':'none';if(me&&me.avatar)$('#navProfile').innerHTML=`<img loading="lazy" decoding="async" src="${me.avatar}">`;
  const h=location.hash.replace('#','').split('/');const v=h[0]||'feed';const arg=h[1]?decodeURIComponent(h[1]):null;
  history.replaceState({v,arg},'',location.hash||'#feed');
  if(!me&&['create','messages','notifications','settings','admin','profile'].includes(v))return auth('login');
  go(v,arg,false)}
-function auth(mode='create'){$('#app').innerHTML=`<div class="auth"><img class="logo" src="/logo.png"><h1 style="color:#f5c542;font-style:italic">Saanjh</h1><p>${t('tagline')}</p>
+function auth(mode='create'){$('#app').innerHTML=`<div class="auth"><img loading="lazy" decoding="async" class="logo" src="/logo.png"><h1 style="color:#f5c542;font-style:italic">Saanjh</h1><p>${t('tagline')}</p>
  <select onchange="lang=this.value;localStorage.lang=lang;auth('${mode}')">${['en','pa','zh','hi'].map(l=>`<option ${l===lang?'selected':''} value="${l}">${{en:'🌐 English',pa:'🌐 Punjabi',zh:'🌐 中文',hi:'🌐 हिन्दी'}[l]}</option>`).join('')}</select>
  <div style="display:flex;gap:8px"><button class="${mode==='create'?'gold':''}" style="flex:1" onclick="auth('create')">${t('create')}</button><button class="${mode==='login'?'gold':''}" style="flex:1" onclick="auth('login')">${t('login')}</button></div>
  <input id="u" placeholder="${t('username')}">${mode==='create'?`<input id="n" placeholder="${t('name')}"><select id="c">${countryOptions()}</select>`:''}
@@ -466,7 +466,7 @@ function auth(mode='create'){$('#app').innerHTML=`<div class="auth"><img class="
  <button class="primary" style="width:100%" onclick="doAuth('${mode}')">${mode==='create'?t('create'):t('login')}</button>
  <p><a href="#" onclick="go('feed');return false" style="color:#aaa">${t('browse')}</a></p>
  <p><a href="#" onclick="ownerSetup();return false" style="color:#666;font-size:13px">Owner setup</a></p></div>`}
-function ownerSetup(){$('#app').innerHTML=`<div class="auth"><img class="logo" src="/logo.png"><h1 style="color:#f5c542;font-style:italic">Saanjh</h1><p>Owner password set karo</p>
+function ownerSetup(){$('#app').innerHTML=`<div class="auth"><img loading="lazy" decoding="async" class="logo" src="/logo.png"><h1 style="color:#f5c542;font-style:italic">Saanjh</h1><p>Owner password set karo</p>
  <input id="oc" placeholder="Setup code"><input id="opw" type="password" placeholder="New password"><p class="err" id="e"></p>
  <button class="primary" style="width:100%" onclick="doOwnerSetup()">Set password</button>
  <p><a href="#" onclick="auth('login');return false" style="color:#aaa">Back to login</a></p></div>`}
@@ -483,7 +483,7 @@ function observePosts(sel){const io=new IntersectionObserver(es=>es.forEach(e=>{
    if(r.bottom>80&&r.top<innerHeight-80)markView(pid)},700)}
  else{if(v)v.pause();if(a)a.pause();
   if(e.target._viewTimer){clearTimeout(e.target._viewTimer);e.target._viewTimer=null}}}),{threshold:.5});
- document.querySelectorAll(sel).forEach(el=>io.observe(el))}
+ document.querySelectorAll(sel).forEach(el=>{if(!el.dataset.obs){el.dataset.obs=1;io.observe(el)}})}
 function storyGroups(){const byUser={};
  for(const st of feedStories){(byUser[st.user_id]??=[]).push(st)}
  return Object.values(byUser).map(items=>{items.sort((a,b)=>a.created-b.created);
@@ -491,33 +491,46 @@ function storyGroups(){const byUser={};
   return{user_id:last.user_id,username:last.username,avatar:last.avatar,is_online:!!last.is_online,last_seen:last.last_seen||null,items,latest:last.created,
    seen:items.every(x=>x.seen),own:!!me&&last.user_id===me.id}});
 }
-function storyRing(g){const inner=g.avatar?`<img src="${g.avatar}">`:`<div class="letter">${esc((g.username||'?')[0].toUpperCase())}</div>`;
+function storyRing(g){const inner=g.avatar?`<img loading="lazy" decoding="async" src="${g.avatar}">`:`<div class="letter">${esc((g.username||'?')[0].toUpperCase())}</div>`;
  return `<div class="storywrap" data-presence="${esc(g.username)}"><div class="ring${g.seen&&!g.own?' seen':''}">${inner}</div>${g.is_online?'<span class="ondot storydot" title="Online"></span>':''}</div>`}
 function storiesHtml(){const groups=storyGroups();
  const liveIds=new Set(feedLives.map(l=>l.host.id));
- const liveHtml=feedLives.map(l=>`<div class="story" onclick="openLiveViewer('${l.id}')"><div class="storywrap"><div class="ring live">${l.host.avatar?`<img src="${l.host.avatar}">`:`<div class="letter">${esc(l.host.username[0].toUpperCase())}</div>`}</div><span class="livepill">LIVE</span></div><div class="slbl"><b>${esc(l.host.username)}</b></div></div>`).join('');
+ const liveHtml=feedLives.map(l=>`<div class="story" onclick="openLiveViewer('${l.id}')"><div class="storywrap"><div class="ring live">${l.host.avatar?`<img loading="lazy" decoding="async" src="${l.host.avatar}">`:`<div class="letter">${esc(l.host.username[0].toUpperCase())}</div>`}</div><span class="livepill">LIVE</span></div><div class="slbl"><b>${esc(l.host.username)}</b></div></div>`).join('');
  const own=groups.find(g=>g.own);
  const others=groups.filter(g=>!g.own&&!liveIds.has(g.user_id)).sort((a,b)=>(a.seen-b.seen)||(b.latest-a.latest));
  const your=me&&!(me&&liveIds.has(me.id))?`<div class="story" data-story-user="${me.id}" onclick="${own?`openStory(${me.id})`:`go('create','story')`}">
-   <div class="storywrap"><div class="ring${own?'':' nostory'}">${me.avatar?`<img src="${me.avatar}">`:`<div class="letter">${esc(me.username[0].toUpperCase())}</div>`}</div>
+   <div class="storywrap"><div class="ring${own?'':' nostory'}">${me.avatar?`<img loading="lazy" decoding="async" src="${me.avatar}">`:`<div class="letter">${esc(me.username[0].toUpperCase())}</div>`}</div>
    <span class="storyplus" title="Story pao" onclick="event.stopPropagation();go('create','story')">+</span></div>
    <div class="slbl">Your story</div></div>`:'';
  const rest=others.map(g=>`<div class="story" data-story-user="${g.user_id}" onclick="openStory(${g.user_id})">${storyRing(g)}<div class="slbl${g.seen?' seenlbl':''}">${esc(g.username)}</div></div>`).join('');
  return (liveHtml||your||rest)?`<div class="stories">${liveHtml}${your}${rest}</div>`:''}
 function suggestedHtml(users){users=(users||[]).filter(u=>!me||u.username!==me.username);if(!users.length)return '';
  return `<section class="suggest"><h3>Suggested for you</h3><div class="sugrow">${users.map(u=>`<div class="sugcard">${avatar(u)}<b onclick="go('user','${u.username}')" style="cursor:pointer">${esc(u.username)}</b><small>${esc(u.reason||'New on Saanjh')}</small>${me?`<button class="${u.following?'':'primary'}" onclick="followExplore('${u.username}',this)">${u.following?'Following':u.requested?'Requested':t('follow')}</button>`:`<button class="primary" onclick="auth('login')">${t('follow')}</button>`}</div>`).join('')}</div></section>`}
-async function feed(){const [d,lv]=await Promise.all([api('/api/feed'),api('/api/live').catch(()=>({lives:[]}))]);
- feedStories=d.stories||[];feedLives=lv.lives||d.lives||[];
- let sug='';try{sug=suggestedHtml((await api('/api/suggestions')).users)}catch{}
+let feedCursor=null,feedLoading=false;
+async function feed(){const d=await api('/api/feed?limit=20');
+ feedStories=d.stories||[];feedLives=d.lives||[];feedCursor=d.next_cursor||null;
+ const sug=suggestedHtml(d.suggestions);
  $('#app').innerHTML=storiesHtml()+sug+
- `${d.posts.map(p=>postHtml(p)).join('')||'<p class="card muted">No posts yet</p>'}`;
- observePosts('.post');
+ `<div id="feedPosts">${d.posts.map(p=>postHtml(p)).join('')||'<p class="card muted">No posts yet</p>'}</div>`+
+ (feedCursor?'<div id="feedMore" style="height:60px;display:flex;align-items:center;justify-content:center"><div class="spinner"></div></div>':'');
+ observePosts('.post');observeFeedMore();
  if(window._liveFeedTimer)clearInterval(window._liveFeedTimer);
- window._liveFeedTimer=setInterval(async()=>{if(view!=='feed'||liveHost||liveView)return;
+ window._liveFeedTimer=setInterval(async()=>{if(view!=='feed'||liveHost||liveView||document.hidden)return;
   try{const x=await api('/api/live');const sig=(x.lives||[]).map(l=>l.id).join(',');
    if(sig!==feedLives.map(l=>l.id).join(',')){feedLives=x.lives||[];
     const row=document.querySelector('.stories');
-    if(row)row.outerHTML=storiesHtml();else if(feedLives.length)go('feed',null,false)}}catch{}},12000)}
+    if(row)row.outerHTML=storiesHtml();else if(feedLives.length)go('feed',null,false)}}catch{}},20000)}
+function observeFeedMore(){const el=document.getElementById('feedMore');if(!el||!feedCursor)return;
+ const io=new IntersectionObserver(async es=>{if(!es[0].isIntersecting||feedLoading||view!=='feed')return;
+  feedLoading=true;
+  try{const d=await api('/api/feed?limit=20&before='+encodeURIComponent(feedCursor));
+   feedCursor=d.next_cursor||null;
+   const box=document.getElementById('feedPosts');
+   if(box&&d.posts.length){const tmp=document.createElement('div');tmp.innerHTML=d.posts.map(p=>postHtml(p)).join('');
+    [...tmp.children].forEach(c=>box.appendChild(c));observePosts('#feedPosts .post:not([data-obs])')}
+   if(!feedCursor){el.remove();io.disconnect()}
+  }catch{}finally{feedLoading=false}},{rootMargin:'600px'});
+ io.observe(el)}
 async function hashtagView(tag){tag=String(tag||'').replace(/^#/,'');const d=await api('/api/hashtags/'+encodeURIComponent(tag));
  $('#app').innerHTML=backBar('#'+d.tag)+`<div class="card"><b>${fmtNum(d.count)} posts</b><div class="tagchips">${(d.hashtags||[]).map(x=>`<span class="tagchip" onclick="go('hashtag','${esc(x.tag)}')"><b>#${esc(x.tag)}</b> ${fmtNum(x.count)}</span>`).join('')}</div></div>`+(d.posts.length?gridHtml(d.posts):'<p class="card muted">Is hashtag te koi post nahi</p>')}
 function storyAgo(ts){const m=Math.max(1,Math.round((Date.now()-ts)/6e4));
@@ -540,7 +553,7 @@ function openStory(userId){const groups=storyGroups();
    <div class="sbars">${items.map((x,j)=>`<div class="sbar"><i id="sprog${j}" style="width:${j<i?100:0}%"></i></div>`).join('')}</div>
    <span class="x" onclick="closeOverlay()">✕</span>
    <div class="shead">${avatar({username:s.username,avatar:s.avatar,is_online:s.is_online})}<b onclick="closeOverlay();go('user','${s.username}')">${esc(s.username)}</b><span style="color:#ddd">${storyAgo(s.created)}</span></div>
-   ${isVid?`<video id="svid" src="${s.media}" autoplay playsinline ${s.music?'muted':''}></video>`:`<img src="${s.media}">`}
+   ${isVid?`<video id="svid" src="${s.media}" autoplay playsinline ${s.music?'muted':''}></video>`:`<img loading="lazy" decoding="async" src="${s.media}">`}
    ${s.music?`<audio src="${musicSrc(s)}" autoplay loop></audio><div class="smusic">🎵 ${esc(musicLabel(s))}${s.music_credit?`<br><small>${esc(s.music_credit)}</small>`:''}</div>`:''}
    <div class="stap"><div onclick="prevStory()"></div><div onclick="nextStory()"></div></div>
    ${me&&s.user_id!==me.id?`<div class="storyreply"><input id="storyReply" placeholder="Reply to ${esc(s.username)}…" onfocus="clearInterval(window._storyTimer)" onkeydown="if(event.key==='Enter')replyStory(${s.id})"><span class="sheart" data-storylike="${s.id}" onclick="likeStory(${s.id},this)">${s.liked?'❤️':'♡'}</span></div>`:''}
@@ -586,7 +599,7 @@ async function postView(id){const d=await api('/api/posts/'+id);
  else if(a)a.play().catch(()=>{});
  markView(id);
  openComments(id,true)}
-function gridHtml(posts){return `<div class="grid">${posts.map(p=>`<div class="gitem" onclick="go('post',${p.id})">${p.kind==='reel'?`<video src="${p.media}#t=0.1" preload="metadata"${poster(p)} muted playsinline></video><span class="ric">▶</span>`:`<img src="${p.media}">`}${p.pinned?'<span class="gpin" title="Pinned">📌</span>':''}<span class="gviews" data-viewcount="${p.id}" data-viewfmt="num">👁 ${fmtNum(p.views||0)}</span><span class="gshare" title="Share karo" onclick="event.stopPropagation();sharePost(${p.id})">✈</span></div>`).join('')}</div>`}
+function gridHtml(posts){return `<div class="grid">${posts.map(p=>`<div class="gitem" onclick="go('post',${p.id})">${p.kind==='reel'?`<video src="${p.media}#t=0.1" preload="none"${poster(p)} muted playsinline></video><span class="ric">▶</span>`:`<img loading="lazy" decoding="async" src="${p.media}">`}${p.pinned?'<span class="gpin" title="Pinned">📌</span>':''}<span class="gviews" data-viewcount="${p.id}" data-viewfmt="num">👁 ${fmtNum(p.views||0)}</span><span class="gshare" title="Share karo" onclick="event.stopPropagation();sharePost(${p.id})">✈</span></div>`).join('')}</div>`}
 async function likePost(id,el){if(!me)return auth('login');try{const d=await api(`/api/posts/${id}/like`,{method:'POST'});
  el.textContent=d.post.liked?'❤️':'♡';el.dataset.liked=d.post.liked?1:0;
  const c=document.querySelector(`[data-likecount="${id}"]`);if(c)c.textContent=d.post.likes+' likes';
@@ -626,12 +639,12 @@ function reactionHtml(m){const r=(m.reactions||[]).filter(x=>x.count>0);return r
 function msgWrap(m,inner){const mine=m.from_id===me.id;return `<div class="msgwrap ${mine?'me':''}">${inner}${reactionHtml(m)}</div><div class="reactbtn ${mine?'me':''}" title="React" onclick="reactMsg(${m.id})">♡ React</div>`}
 async function reactMsg(id){try{await api('/api/messages/'+id+'/react',{method:'POST',json:{emoji:'❤️'}});messages(viewArg)}catch(e){toast(e.message)}}
 function sharedMsgHtml(m){const mine=m.from_id===me.id;
- if(m.story_id&&m.story)return msgWrap(m,`<div class="msg shared ${mine?'me':''}"><div class="shareprev">💬 Story reply</div><div class="sharecard">${/\.(mp4|mov|webm)$/i.test(m.story.media)?`<video src="${m.story.media}" muted playsinline></video>`:`<img src="${m.story.media}">`}<div class="sccap">${richText(m.text)}</div></div></div>`);
+ if(m.story_id&&m.story)return msgWrap(m,`<div class="msg shared ${mine?'me':''}"><div class="shareprev">💬 Story reply</div><div class="sharecard">${/\.(mp4|mov|webm)$/i.test(m.story.media)?`<video src="${m.story.media}" muted playsinline></video>`:`<img loading="lazy" decoding="async" src="${m.story.media}">`}<div class="sccap">${richText(m.text)}</div></div></div>`);
  if(!m.post_id)return msgWrap(m,`<div class="msg ${mine?'me':''}">${richText(m.text)}</div>`);
  const preview=m.preview||'📷 Photo share kiti';
  if(!m.post)return msgWrap(m,`<div class="msg shared ${mine?'me':''}"><div class="shareprev">${esc(preview)}</div><div class="sharecard"><div class="sccap muted">🔒 Eh post hun nahi dikh sakdi</div></div></div>`);
  const p=m.post;
- const media=p.kind==='reel'?`<video src="${p.media}#t=0.1" preload="metadata"${poster(p)} muted playsinline></video>`:`<img src="${p.media}">`;
+ const media=p.kind==='reel'?`<video src="${p.media}#t=0.1" preload="none"${poster(p)} muted playsinline></video>`:`<img loading="lazy" decoding="async" src="${p.media}">`;
  const extra=m.text&&m.text!==preview?`<div class="sccap">${esc(m.text)}</div>`:'';
  return msgWrap(m,`<div class="msg shared ${mine?'me':''}"><div class="shareprev">${esc(preview)}</div><div class="sharecard" onclick="go('post',${p.id})">${media}<div class="scauthor">${avatar(p.user)}<b>${esc(p.user.username)}</b><span class="muted">${p.kind==='reel'?'🎥 Reel':'📷 Photo'}</span></div>${p.caption?`<div class="sccap">${richText(p.caption)}</div>`:''}${extra}</div></div>`)}
 function shareProfile(username){shareLink(location.origin+'/#user/'+username,'@'+username+' on Saanjh')}
@@ -672,9 +685,9 @@ async function addComment(id,inline){const suf=inline?'i':'s',inp=$(`#ci${id}-${
   await openComments(id,inline);
   if(!inline){const sh=document.querySelector('.sheet');if(sh)sh.scrollTop=sh.scrollHeight}}
  catch(e){toast(e.message);inp.disabled=false}}
-async function reels(){const d=await api('/api/reels');
+async function reels(){const d=await api('/api/reels?limit=30');
  $('#app').innerHTML=d.posts.length?`<div class="reelwrap">${d.posts.map(p=>`<div class="reel" data-postid="${p.id}">
-  <div class="mediawrap" style="height:100%" onclick="tapMedia(event,${p.id},1)"><div class="bigheart">❤️</div><video src="${p.media}" loop playsinline ${p.music?'muted':''} preload="metadata"${poster(p)} style="height:100%"></video><span class="soundbtn" style="bottom:96px" onclick="event.stopPropagation();toggleSound(this)">${p.music?'🔇':'🔇'}</span></div>
+  <div class="mediawrap" style="height:100%" onclick="tapMedia(event,${p.id},1)"><div class="bigheart">❤️</div><video src="${p.media}" loop playsinline ${p.music?'muted':''} preload="none"${poster(p)} style="height:100%"></video><span class="soundbtn" style="bottom:96px" onclick="event.stopPropagation();toggleSound(this)">${p.music?'🔇':'🔇'}</span></div>
   ${p.music?`<audio src="${musicSrc(p)}" loop preload="none"></audio>`:''}
   <div class="info">${avatar(p.user)} <b onclick="go('user','${p.user.username}')" style="cursor:pointer">@${esc(p.user.username)}</b> ${onlineTxt(p.user)}<br><span data-viewcount="${p.id}">👁 ${fmtNum(p.views||0)} views</span><br>${richText(p.caption)}${p.music?'<br>🎵 '+esc(musicLabel(p))+(p.music_credit?'<br><small>'+esc(p.music_credit)+'</small>':''):''}</div>
   <div class="rail"><div><span data-like data-liked="${p.liked?1:0}" onclick="likePost(${p.id},this)">${p.liked?'❤️':'♡'}</span><small data-reellikecount="${p.id}">${p.likes}</small></div>
@@ -823,7 +836,7 @@ function previewFile(input,fromCamera,baked){const f=input.files[0];if(!f)return
  fileBaked=false;const url=URL.createObjectURL(f);
  $('#prev').innerHTML=f.type.startsWith('video')
   ?`<video src="${url}" controls playsinline style="width:100%;max-height:50vh;border-radius:12px"></video>`
-  :`<div class="fxprevwrap"><img id="prevImg" src="${url}" style="width:100%;max-height:50vh;object-fit:cover;border-radius:12px;display:block"></div>`+(baked?`<p class="musicnote">Effect lag gaya ✨</p>`:fxRowHtml()+`<p class="musicnote">Effect choose karo, post/story te ohi lagega ✨</p>`);
+  :`<div class="fxprevwrap"><img loading="lazy" decoding="async" id="prevImg" src="${url}" style="width:100%;max-height:50vh;object-fit:cover;border-radius:12px;display:block"></div>`+(baked?`<p class="musicnote">Effect lag gaya ✨</p>`:fxRowHtml()+`<p class="musicnote">Effect choose karo, post/story te ohi lagega ✨</p>`);
  const pi=$('#prevImg');if(pi&&!baked){if(pi.complete)startFxPreview(pi);else pi.onload=()=>startFxPreview(pi)}else stopFxPreview()}
 async function bakeImage(f){const bmp=await createImageBitmap(f).catch(()=>null);
  const img=bmp||await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(f)});
@@ -878,7 +891,7 @@ function drawCamPhoto(){if(!camRawCanvas)return;
  const c=document.createElement('canvas');c.width=camRawCanvas.width;c.height=camRawCanvas.height;
  drawFxFrame(c.getContext('2d'),camRawCanvas,c.width,c.height,1400,camSnapFacing==='user');
  c.toBlob(b=>{camBlob=b;const url=URL.createObjectURL(b);
-  camOverlay(`<img class="camview" src="${url}">
+  camOverlay(`<img loading="lazy" decoding="async" class="camview" src="${url}">
    <div>${fxRowHtml()}</div>
    <div class="cambar"><span class="camround" onclick="openCamera()" title="Fer lao">↩</span>
     <button class="gold" style="flex:1;padding:14px" onclick="useCamFile()">✅ Eh photo lao</button>
@@ -966,7 +979,7 @@ async function profile(username){if(!username)return auth('login');const d=await
  const highlights=profilePosts.slice(0,5);
  $('#app').innerHTML=`<div class="ptop">${own?'':'<button class="pback" onclick="goBack()">←</button>'}<span class="pplus" onclick="go('create')" title="Create">＋</span><div class="puname" onclick="profileMenu(${own?1:0})">${esc(u.username)} <small>⌄</small>${u.is_owner?' <span class="vbadge">✓</span>':''}</div><span class="pmenu" onclick="profileMenu(${own?1:0})">☰</span></div>
  <div class="phead">
-  <div class="pavatar" data-presence="${esc(u.username)}" onclick="avatarTap(${own?1:0})"><div class="ring">${u.avatar?`<img src="${u.avatar}">`:`<div class="letter">${esc(u.username[0].toUpperCase())}</div>`}</div>${own?'<span class="plusbadge">+</span>':u.is_online?'<span class="ondot big" title="Online"></span>':''}</div>
+  <div class="pavatar" data-presence="${esc(u.username)}" onclick="avatarTap(${own?1:0})"><div class="ring">${u.avatar?`<img loading="lazy" decoding="async" src="${u.avatar}">`:`<div class="letter">${esc(u.username[0].toUpperCase())}</div>`}</div>${own?'<span class="plusbadge">+</span>':u.is_online?'<span class="ondot big" title="Online"></span>':''}</div>
   <div class="pstats">
    <div onclick="document.querySelector('.tabs').scrollIntoView({behavior:'smooth'})"><b>${fmtNum(u.posts)}</b><span>${t('posts')}</span></div>
    <div onclick="go('list','${u.username}:followers')"><b>${fmtNum(u.followers)}</b><span>${t('followers')}</span></div>
@@ -985,7 +998,7 @@ async function profile(username){if(!username)return auth('login');const d=await
  ${own?`<div class="dash" onclick="${me.is_owner?"go('admin')":"document.querySelector('.tabs').scrollIntoView({behavior:'smooth'})"}"><b>Your dashboard</b><div class="dsub">↗ ${fmtNum(engage)} likes &amp; comments · 👁 ${fmtNum(totalViews)} views on your posts</div>${totalUsers!==null?`<div class="dsub2">👑 ${fmtNum(totalUsers)} total users on Saanjh — tap to see</div>`:`<div class="dsub2">${fmtNum(u.posts)} posts · ${fmtNum(u.followers)} followers</div>`}</div>`:''}
  ${own?`<div class="pbtns"><button onclick="go('settings')">${t('edit')}</button><button onclick="shareProfile('${u.username}')">${t('share')}</button></div>${me.is_owner?`<button class="gold ownerbtn" onclick="go('admin')">👑 Owner</button>`:''}<input id="photo" type="file" accept="image/*" hidden onchange="uploadPhoto(this)">`
  :`<div class="pbtns"><button id="followbtn" class="${d.following?'':'primary'}" onclick="followUser('${u.username}')">${d.following?'Following':d.requested?'Requested':t('follow')}</button><button onclick="go('messages','${u.username}')">${t('message')}</button><button class="iconbtn" onclick="shareProfile('${u.username}')">✈</button></div>`}
- <div class="highlights"><div class="hl" onclick="go('create')"><div class="newc">＋</div><div class="lbl">New</div></div>${highlights.map(p=>`<div class="hl" onclick="go('post',${p.id})"><div class="ring">${p.kind==='reel'?`<video src="${p.media}#t=0.1" preload="metadata"${poster(p)} muted playsinline style="width:100%;height:100%;border-radius:50%;object-fit:cover;pointer-events:none"></video>`:`<img src="${p.media}">`}</div><div class="lbl">${esc((p.caption||'').split(/\s+/).slice(0,2).join(' ')||(p.kind==='reel'?'Reel':'Post'))}</div></div>`).join('')}</div>
+ <div class="highlights"><div class="hl" onclick="go('create')"><div class="newc">＋</div><div class="lbl">New</div></div>${highlights.map(p=>`<div class="hl" onclick="go('post',${p.id})"><div class="ring">${p.kind==='reel'?`<video src="${p.media}#t=0.1" preload="none"${poster(p)} muted playsinline style="width:100%;height:100%;border-radius:50%;object-fit:cover;pointer-events:none"></video>`:`<img loading="lazy" decoding="async" src="${p.media}">`}</div><div class="lbl">${esc((p.caption||'').split(/\s+/).slice(0,2).join(' ')||(p.kind==='reel'?'Reel':'Post'))}</div></div>`).join('')}</div>
  <div class="tabs"><span data-tab="grid" class="on" onclick="profileTabSet('grid')">▦</span><span data-tab="reels" onclick="profileTabSet('reels')">🎬</span><span data-tab="tagged" onclick="profileTabSet('tagged')">👤</span></div>
  <div id="pgrid">${d.private?'<p class="card muted">🔒 Private account — follow to see posts</p>':gridHtml(profilePosts)||'<p class="card muted">No posts yet</p>'}</div>`;
  if(!d.private&&!profilePosts.length)$('#pgrid').innerHTML='<p class="card muted">No posts yet</p>'}
@@ -995,12 +1008,12 @@ function profileTabSet(tab){profileTab=tab;document.querySelectorAll('.tabs span
  const posts=tab==='reels'?profilePosts.filter(p=>p.kind==='reel'):profilePosts;
  box.innerHTML=posts.length?gridHtml(posts):`<p class="card muted">No ${tab==='reels'?'reels':'posts'} yet</p>`}
 function avatarTap(own){const u=profileUser;if(!u)return;
- if(u.avatar){$('#overlay').innerHTML=`<div class="modal" onclick="if(event.target===this)closeOverlay()"><span class="x" onclick="closeOverlay()">✕</span><img class="big" src="${u.avatar}">${own?`<button class="primary" style="margin-top:16px" onclick="closeOverlay();photoPick()">Change photo</button>`:''}</div>`}
+ if(u.avatar){$('#overlay').innerHTML=`<div class="modal" onclick="if(event.target===this)closeOverlay()"><span class="x" onclick="closeOverlay()">✕</span><img loading="lazy" decoding="async" class="big" src="${u.avatar}">${own?`<button class="primary" style="margin-top:16px" onclick="closeOverlay();photoPick()">Change photo</button>`:''}</div>`}
  else if(own)photoPick()}
 function photoPick(){$('#photo').click()}
 async function uploadPhoto(input){if(!input.files[0])return;const fd=new FormData();fd.append('file',input.files[0]);
  try{const d=await api('/api/profile/photo',{method:'POST',body:fd});me=d.user;toast('Photo lag gayi ✅');
-  $('#navProfile').innerHTML=`<img src="${me.avatar}">`;profile(me.username)}catch(e){toast(e.message)}}
+  $('#navProfile').innerHTML=`<img loading="lazy" decoding="async" src="${me.avatar}">`;profile(me.username)}catch(e){toast(e.message)}}
 async function followUser(u){if(!me)return auth('login');const btn=$('#followbtn');if(btn)btn.disabled=true;
  try{await api(`/api/users/${u}/follow`,{method:'POST'});profile(u)}catch(e){toast(e.message);if(btn)btn.disabled=false}}
 async function listUsers(u,kind){const d=await api(`/api/users/${u}/${kind}`);
@@ -1040,7 +1053,7 @@ async function settings(){if(!me)return auth('login');
  $('#app').innerHTML=backBar(t('settings'))+`<div class="card">
  ${me.is_owner?`<button class="gold" style="width:100%" onclick="go('admin')">👑 Owner</button>`:''}
  <h3 class="setsec">👤 Profile</h3>
- <div style="text-align:center;margin:14px 0"><div class="ring" style="width:86px;height:86px" onclick="document.querySelector('#sphoto').click()">${me.avatar?`<img src="${me.avatar}">`:`<div class="letter">${esc(me.username[0].toUpperCase())}</div>`}</div>
+ <div style="text-align:center;margin:14px 0"><div class="ring" style="width:86px;height:86px" onclick="document.querySelector('#sphoto').click()">${me.avatar?`<img loading="lazy" decoding="async" src="${me.avatar}">`:`<div class="letter">${esc(me.username[0].toUpperCase())}</div>`}</div>
  <button style="margin-top:8px" onclick="document.querySelector('#sphoto').click()">Change photo</button>
  <input id="sphoto" type="file" accept="image/*" hidden onchange="uploadPhoto(this)"></div>
  <label>Name<input id="sn" value="${esc(me.name||'')}"></label><label>Bio<textarea id="sb">${esc(me.bio||'')}</textarea></label>
@@ -1062,7 +1075,7 @@ async function settings(){if(!me)return auth('login');
  <h3 class="setsec">🔖 Saved &amp; Collections</h3>
  <div class="setrow"><div class="grow"><b>Saved posts</b><small>${d.saved.length} saved</small></div><button onclick="go('saved')">Vekho</button></div>
  <div style="display:flex;gap:8px;margin-top:10px"><input id="newCol" placeholder="Nava collection naam…" style="margin:0"><button class="primary" onclick="createCollection()">Bnao</button></div>
- <div class="colgrid">${d.collections.map(c=>`<div class="colcard" onclick="go('collection',${c.id})">${c.cover?(c.cover.endsWith('.mp4')||c.cover.endsWith('.webm')?`<video src="${c.cover}#t=0.1" muted playsinline preload="metadata"></video>`:`<img src="${c.cover}">`):'<div style="aspect-ratio:1.4;display:flex;align-items:center;justify-content:center;font-size:40px;background:#1c1c1c">🔖</div>'}<div class="colmeta"><b>${esc(c.name)}</b><br><small>${c.count} posts</small></div></div>`).join('')||'<p class="muted">Aje koi collection nahi hai.</p>'}</div>
+ <div class="colgrid">${d.collections.map(c=>`<div class="colcard" onclick="go('collection',${c.id})">${c.cover?(c.cover.endsWith('.mp4')||c.cover.endsWith('.webm')?`<video src="${c.cover}#t=0.1" muted playsinline preload="none"></video>`:`<img loading="lazy" decoding="async" src="${c.cover}">`):'<div style="aspect-ratio:1.4;display:flex;align-items:center;justify-content:center;font-size:40px;background:#1c1c1c">🔖</div>'}<div class="colmeta"><b>${esc(c.name)}</b><br><small>${c.count} posts</small></div></div>`).join('')||'<p class="muted">Aje koi collection nahi hai.</p>'}</div>
  <h3 class="setsec">🌐 Language &amp; Theme</h3>
  <label>Language<select id="sl">${['en','pa','zh','hi'].map(l=>`<option ${l===me.lang?'selected':''} value="${l}">${{en:'English',pa:'Punjabi',zh:'中文',hi:'हिन्दी'}[l]}</option>`).join('')}</select></label>
  <label>Theme<select id="sTheme" onchange="applyTheme(this.value)"><option value="dark" ${st.theme!=='light'?'selected':''}>🌙 Dark</option><option value="light" ${st.theme==='light'?'selected':''}>☀️ Light</option></select></label>
@@ -1113,9 +1126,9 @@ async function deleteCollection(id){if(!confirm('Eh collection delete karni hai?
  try{await api('/api/collections/'+id,{method:'DELETE'});toast('Collection delete ho gaya');go('settings')}catch(e){toast(e.message)}}
 async function savedView(){const d=await api('/api/settings');
  $('#app').innerHTML=backBar('🔖 Saved')+(d.saved.length?gridHtml(d.saved):'<p class="card muted">Aje kuch saved nahi hai. Post thalle 🔖 dabao.</p>')+
- (d.collections.length?`<h3 class="card">Collections</h3><div class="card"><div class="colgrid">${d.collections.map(c=>`<div class="colcard" onclick="go('collection',${c.id})">${c.cover?`<img src="${c.cover}">`:'<div style="aspect-ratio:1.4;display:flex;align-items:center;justify-content:center;font-size:40px;background:#1c1c1c">🔖</div>'}<div class="colmeta"><b>${esc(c.name)}</b><br><small>${c.count} posts</small></div></div>`).join('')}</div></div>`:'')}
+ (d.collections.length?`<h3 class="card">Collections</h3><div class="card"><div class="colgrid">${d.collections.map(c=>`<div class="colcard" onclick="go('collection',${c.id})">${c.cover?`<img loading="lazy" decoding="async" src="${c.cover}">`:'<div style="aspect-ratio:1.4;display:flex;align-items:center;justify-content:center;font-size:40px;background:#1c1c1c">🔖</div>'}<div class="colmeta"><b>${esc(c.name)}</b><br><small>${c.count} posts</small></div></div>`).join('')}</div></div>`:'')}
 async function archivedView(){const d=await api('/api/settings');
- $('#app').innerHTML=backBar('🗄️ Archive')+(d.archived.length?d.archived.map(p=>`<div class="row">${p.kind==='reel'?`<video src="${p.media}#t=0.1" muted playsinline preload="metadata" style="width:56px;height:56px;object-fit:cover;border-radius:10px"></video>`:`<img src="${p.media}" style="width:56px;height:56px;object-fit:cover;border-radius:10px">`}<div class="grow"><b>${esc((p.caption||'').slice(0,60)||(p.kind==='reel'?'Reel':'Post'))}</b><br><span class="muted">${new Date(p.created).toLocaleDateString()}</span></div><button class="primary" onclick="archivePost(${p.id})">Wapis lao</button></div>`).join('')
+ $('#app').innerHTML=backBar('🗄️ Archive')+(d.archived.length?d.archived.map(p=>`<div class="row">${p.kind==='reel'?`<video src="${p.media}#t=0.1" muted playsinline preload="none" style="width:56px;height:56px;object-fit:cover;border-radius:10px"></video>`:`<img loading="lazy" decoding="async" src="${p.media}" style="width:56px;height:56px;object-fit:cover;border-radius:10px">`}<div class="grow"><b>${esc((p.caption||'').slice(0,60)||(p.kind==='reel'?'Reel':'Post'))}</b><br><span class="muted">${new Date(p.created).toLocaleDateString()}</span></div><button class="primary" onclick="archivePost(${p.id})">Wapis lao</button></div>`).join('')
  :'<p class="card muted">Archive khaali hai. Apni post de ⋯ menu to Archive karo.</p>')}
 async function downloadData(){try{const r=await fetch('/api/account/export',{headers:localStorage.token?{Authorization:'Bearer '+localStorage.token}:{}});
  if(!r.ok)throw new Error('download fail');const blob=await r.blob();const a=document.createElement('a');
@@ -1250,7 +1263,7 @@ window.addEventListener('pagehide',()=>{if(liveHost&&liveHost.id&&localStorage.t
 // Viewer
 async function openLiveViewer(id){cleanupLiveView();
  liveView={id,viewerId:'v'+Math.random().toString(36).slice(2,12),signalSince:0,pc:null,frameSeq:-1,frameUrl:'',ended:false,iceQueue:[],remoteSet:false,host:null,videoOn:false};
- $('#overlay').innerHTML=`<div class="livewrap"><img id="liveFrame" class="livevideo" alt="">
+ $('#overlay').innerHTML=`<div class="livewrap"><img loading="lazy" decoding="async" id="liveFrame" class="livevideo" alt="">
   <video id="liveVideo" class="livevideo" autoplay playsinline style="display:none"></video>
   <div class="livehead"><span id="liveHostInfo" style="display:flex;align-items:center;gap:8px"></span><span class="livebadge">🔴 LIVE</span><span class="livemeta" id="liveMeta"></span><span class="livex" onclick="closeLiveViewer()">✕</span></div>
   <button id="liveSound" class="livesound" style="display:none" onclick="unmuteLive()">🔇 Awaaz on karo</button>
